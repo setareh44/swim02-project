@@ -37,6 +37,7 @@ class C:
     GOLD = "#d9b45c"
     CHAMPAGNE = "#ecd9a8"
     PEARL = "#f4eedd"
+    ROSE = "#f472a0"
 
     SHADOW = QColor(0, 0, 0, 140)
 
@@ -217,6 +218,28 @@ QPushButton#ghost {{
     background: transparent;
     border: 1px solid {border_hi};
 }}
+QPushButton#success {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #34d399, stop:1 #10b981);
+    color: #03251a;
+    border: none;
+    font-weight: 800;
+}}
+QPushButton#success:hover {{ background: #5eeab8; }}
+QPushButton#violet {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #a78bfa, stop:1 #6366f1);
+    color: #14102e;
+    border: none;
+    font-weight: 800;
+}}
+QPushButton#violet:hover {{ background: #c4b5fd; }}
+QPushButton#danger {{
+    background: rgba(248, 113, 113, 0.14);
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    color: #fecaca;
+}}
+QPushButton#danger:hover {{ background: rgba(248, 113, 113, 0.24); }}
 /* دکمه‌های کارت گزارش: هر سه یک اندازه و با فونت یکسان */
 QPushButton[rp="pdf"] {{
     font-size: 14px;
@@ -255,6 +278,32 @@ QFrame#navItem[selected="true"] {{
     background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
         stop:0 rgba(34, 211, 238, 0.22), stop:1 rgba(56, 189, 248, 0.05));
     border: 1px solid rgba(34, 211, 238, 0.30);
+}}
+/* هر بخش سایدبار رنگ خودش را دارد (آیکون انتخاب‌شده هم‌خانواده است) */
+QFrame#navItem[accent="teal"][selected="true"] {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(45, 212, 191, 0.22), stop:1 rgba(45, 212, 191, 0.05));
+    border: 1px solid rgba(45, 212, 191, 0.30);
+}}
+QFrame#navItem[accent="violet"][selected="true"] {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(167, 139, 250, 0.24), stop:1 rgba(167, 139, 250, 0.05));
+    border: 1px solid rgba(167, 139, 250, 0.32);
+}}
+QFrame#navItem[accent="gold"][selected="true"] {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(217, 180, 92, 0.22), stop:1 rgba(217, 180, 92, 0.05));
+    border: 1px solid rgba(217, 180, 92, 0.32);
+}}
+QFrame#navItem[accent="green"][selected="true"] {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(52, 211, 153, 0.22), stop:1 rgba(52, 211, 153, 0.05));
+    border: 1px solid rgba(52, 211, 153, 0.30);
+}}
+QFrame#navItem[accent="rose"][selected="true"] {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(244, 114, 160, 0.22), stop:1 rgba(244, 114, 160, 0.05));
+    border: 1px solid rgba(244, 114, 160, 0.30);
 }}
 QFrame#navItem:disabled {{
     background: transparent;
@@ -362,7 +411,7 @@ QProgressBar {{
 QProgressBar::chunk {{
     border-radius: 7px;
     background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-        stop:0 {teal}, stop:0.5 {cyan}, stop:1 {blue});
+        stop:0 {teal}, stop:0.45 {cyan}, stop:0.75 {blue}, stop:1 {violet});
 }}
 
 /* ---------- کنسول لاگ ---------- */
@@ -446,6 +495,7 @@ QTabBar::tab:selected {{
     background: {panel};
     color: {text};
     font-weight: 800;
+    border-top: 2px solid {cyan};
 }}
 QListWidget {{
     background: {panel};
@@ -498,7 +548,7 @@ QPushButton#gold:pressed {{ background: #c9a24a; }}
     panel=C.PANEL,
     panel2=C.PANEL_2, border=C.BORDER, border_hi=C.BORDER_HI,
     cyan=C.CYAN, blue=C.BLUE, teal=C.TEAL,
-    champagne=C.CHAMPAGNE, pearl=C.PEARL,
+    champagne=C.CHAMPAGNE, pearl=C.PEARL, violet=C.VIOLET,
 )
 
 

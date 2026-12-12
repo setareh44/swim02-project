@@ -84,6 +84,7 @@ class AthleteFormDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Ok
                                    | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("ثبت ✓")
+        buttons.button(QDialogButtonBox.Ok).setObjectName("success")
         buttons.button(QDialogButtonBox.Cancel).setText("انصراف")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -134,6 +135,7 @@ class PlanAssignDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Ok
                                    | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("تخصیص ✓")
+        buttons.button(QDialogButtonBox.Ok).setObjectName("success")
         buttons.button(QDialogButtonBox.Cancel).setText("انصراف")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
