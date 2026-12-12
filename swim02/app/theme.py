@@ -394,8 +394,22 @@ QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QAbstractItemView {{ background: {panel2}; }}
 QSizeGrip {{ image: none; width: 14px; height: 14px; }}
+
+/* ---------- دیالوگ‌ها و جعبه‌های پیام ---------- */
+/* QWidget سراسری فونت روشن می‌دهد ولی QDialog/QMessageBox در ویندوز با
+   پس‌زمینهٔ روشنِ سیستمی باز می‌شدند (فونت سفید روی خاکستری روشن = ناخوانا).
+   پس‌زمینهٔ تیرهٔ صریح همهٔ پیام‌های خطا/هشدار/سؤال را خوانا نگه می‌دارد.
+   دروازهٔ ورود (QDialog#loginGate) سلکتور خاص‌تر دارد و کارت روشنش سر جاش
+   می‌ماند. */
+QDialog, QMessageBox {{
+    background: {panel};
+}}
+QDialog QLabel, QMessageBox QLabel {{
+    color: {text};
+}}
 """.format(
     text=C.TEXT, muted=C.MUTED, faint=C.FAINT,
+    panel=C.PANEL,
     panel2=C.PANEL_2, border=C.BORDER, border_hi=C.BORDER_HI,
     cyan=C.CYAN, blue=C.BLUE, teal=C.TEAL,
 )
