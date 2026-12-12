@@ -152,6 +152,10 @@ class VideoPlayer(QFrame):
         """آخرین خطای نمایشی ویدیو (رشته خالی یعنی بدون خطا)."""
         return self._load_error
 
+    def refresh(self) -> None:
+        """بازترسیم فریم با اندازهٔ واقعی ویجت (بعد از چیده‌شدن کامل)."""
+        self._render_current()
+
     def _emit_playing(self, on: bool) -> None:
         """سیگنال تغییر وضعیت پخش؛ فقط وقتی واقعاً عوض شده باشد."""
         on = bool(on)

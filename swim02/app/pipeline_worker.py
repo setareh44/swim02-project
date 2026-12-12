@@ -14,6 +14,7 @@ from swim_ai import (AnalysisCancelled, Config, JsonExporter, PoseExtractor,
                      SwimAnalysisPipeline, VideoRenderer, VIEW_ARG)
 
 from . import about_info as AI
+from .diagnostics import git_head
 
 _STAGE_RE = re.compile(r"\[(\d)/6\]")
 
@@ -94,10 +95,12 @@ class AnalysisWorker(QObject):
         out_video = ""
         out_json = ""
         # banner first: every run (and every bug-report screenshot) shows
-        # exactly which app version produced it.
-        print("%s %s - tahlil shoroo shod: %s"
-              % (AI.APP_NAME, AI.APP_VERSION,
-                 os.path.basename(self.video_path)))
+        # exactly which app version AND which git commit produced it.
+        rev = git_head()
+        tag = "%s %s%s" % (AI.APP_NAME, AI.APP_VERSION,
+                           " (%s)" % rev if rev else "")
+        print("%s - tahlil shoroo shod: %s"
+              % (tag, os.path.basename(self.video_path)))
         try:
             s = self.settings
             cfg = Config(
