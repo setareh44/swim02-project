@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, Qt, QThread, Signal
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import (QBoxLayout, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QPushButton, QStackedWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QBoxLayout, QDialog, QFrame, QGridLayout,
+                               QHBoxLayout, QLabel, QPushButton,
+                               QStackedWidget, QVBoxLayout, QWidget)
 
 from . import about_info, diagnostics, icons, prefs
 from .about_dialog import show_about
@@ -483,7 +483,9 @@ class MainWindow(QWidget):
     def _logout(self) -> None:
         from .login_dialog import LoginDialog, QuoteDialog
         dlg = LoginDialog(self.auth, self)
-        if dlg.exec() != dlg.Accepted or dlg.session is None:
+        # NOTE: class-level enum (QDialog.Accepted); the instance form
+        # crashes on PySide6 with AttributeError.
+        if dlg.exec() != QDialog.Accepted or dlg.session is None:
             notify(self, "نشست قبلی حفظ شد", "info", 1800)
             return
         self.set_session(dlg.session)
