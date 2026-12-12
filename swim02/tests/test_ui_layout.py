@@ -298,3 +298,52 @@ def test_lightbox_returns_cleanly_and_mirrors_state():
 def test_reliability_kpi_is_shown_after_analysis():
     page = _src("app/pages/analyze_page.py")
     assert "confr.reliability" in page and "C.GOLD" in page
+
+
+# ------------------------------------------------- celebration engine
+def test_celebration_overlay_is_safe_and_self_cleaning():
+    box = _src("app/celebration.py")
+    for kind in ('"hearts"', '"vip"', '"sparkles"'):
+        assert kind in box, kind
+    assert "WA_TransparentForMouseEvents" in box   # clicks pass through
+    assert "deleteLater" in box                    # never leaks
+    assert "def celebrate" in box
+    assert "_heart_path" in box and "fillPath" in box
+
+
+# ------------------------------------------------- VIP club wiring
+def test_coach_panel_manages_vip_and_hearts():
+    page = _src("app/pages/coach_page.py")
+    assert "chk_vip" in page and '"is_vip"' in page
+    assert "btn_vip" in page and "_toggle_vip" in page
+    assert "btn_hearts" in page and "_send_hearts" in page
+    assert "send_encouragement" in page
+    assert 'celebrate(self, "vip")' in page
+    assert 'celebrate(self, "hearts")' in page
+    assert "vip_first=True" in page and "👑" in page
+    assert "if not m.to_id" in page               # outbound hidden from inbox
+
+
+def test_athlete_page_pampers_vip_and_shows_hearts():
+    page = _src("app/pages/athlete_page.py")
+    assert "user.is_vip" in page
+    assert '"goldTitle"' in page and '"pearl"' in page
+    assert 'for_recipient(uid, kind="hearts")' in page
+    assert "mark_read" in page and 'celebrate(self, "hearts")' in page
+
+
+def test_parents_corners_use_real_data_and_pearl():
+    athlete = _src("app/pages/athlete_page.py")
+    assert "👪 گوشهٔ والدین" in athlete
+    assert "summary_fa(uid)" in athlete and "tracker.overall()" in athlete
+    report = _src("app/pages/report_page.py")
+    assert "self._parents(r)" in report and "👪 خلاصهٔ والدین" in report
+    assert "setObjectName(\"pearl\")" in report
+    assert "confr.reliability" in report and "evalr.events" in report
+
+
+def test_vip_welcome_is_deferred_and_guarded():
+    win = _src("app/main_window.py")
+    assert "_vip_welcome" in win and 'celebrate(self, "vip")' in win
+    assert "singleShot(900" in win                    # window may be hidden
+    assert "is_vip" in win and "👑 VIP" in win

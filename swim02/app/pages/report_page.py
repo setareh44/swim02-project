@@ -284,6 +284,7 @@ class ReportPage(QWidget):
                 it.widget().deleteLater()
 
         self._header(r)
+        self._parents(r)
         self._kpis(r)
         self._quality(r)
         self._critical(r)
@@ -327,6 +328,37 @@ class ReportPage(QWidget):
         if prof.date:
             top.addWidget(Pill("تاریخ: %s" % prof.date, C.BLUE))
         lay.addLayout(top)
+        self.lay.addWidget(c)
+
+    def _parents(self, r):
+        """👪 Plain-language executive summary for parents (real data only)."""
+        c, lay = card()
+        lay.addWidget(SectionHeader("👪 خلاصهٔ والدین", "user"))
+        sym = r.sym.global_pct
+        if sym is not None and sym >= 80:
+            sym_fa = "هماهنگی عالی دو دست ✓"
+        elif sym is not None and sym >= 65:
+            sym_fa = "هماهنگی خوب، قابل بهتر شدن"
+        else:
+            sym_fa = "نیازمند تمرین هماهنگی دو دست"
+        crit_total = sum((r.evalr.events or {}).values())
+        lines = [
+            "فرزند شما شنای %s را تحلیل کرد؛ سرعت میانگین %.2f متر بر ثانیه."
+            % (STYLE_FA.get(r.style_final, r.style_final), r.perf.mean_speed),
+            "تقارن بدن: %s (%.0f از ۱۰۰)." % (sym_fa, sym or 0),
+            "نمره اعتماد این تحلیل: %.0f از ۱۰۰." % r.confr.reliability,
+            ("در این ویدیو %d مورد مهم برای اصلاح توسط مربی علامت‌گذاری شد."
+             % crit_total) if crit_total else
+            "در این ویدیو مورد بحرانی برای اصلاح دیده نشد. آفرین! 🎉",
+            "💡 تمرین‌های پیشنهادی مربی در بخش «پیشنهادهای هوشمند» همین "
+            "گزارش آمده است.",
+        ]
+        for line in lines:
+            lab = QLabel(line)
+            lab.setObjectName("pearl")
+            lab.setWordWrap(True)
+            lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            lay.addWidget(lab)
         self.lay.addWidget(c)
 
     def _kpis(self, r):

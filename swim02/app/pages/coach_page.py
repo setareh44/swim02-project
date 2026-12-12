@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import List, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
-                               QDoubleSpinBox, QFormLayout, QHBoxLayout,
-                               QLabel, QLineEdit, QListWidget, QListWidgetItem,
-                               QMessageBox, QPushButton, QScrollArea,
-                               QSpinBox, QSplitter, QTabWidget, QTextEdit,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog,
+                               QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+                               QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QMessageBox,
+                               QPushButton, QScrollArea, QSpinBox, QSplitter,
+                               QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from ..auth import AuthError, AuthService, Session, SKILL_FA, SKILL_TIERS, User
 from ..compliance import ComplianceStore
@@ -71,6 +71,10 @@ class AthleteFormDialog(QDialog):
         form.addRow(_lab("سن:"), self.sp_age)
         form.addRow(_lab("سابقه (سال):"), self.sp_exp)
         form.addRow(_lab("سطح مهارت:"), self.cmb_skill)
+        self.chk_vip = QCheckBox("عضو VIP باشگاه نخبگان 👑")
+        self.chk_vip.setLayoutDirection(Qt.RightToLeft)
+        self.chk_vip.setChecked(bool(user and user.is_vip))
+        form.addRow(self.chk_vip)
         if user is None:
             self.ed_pin = QLineEdit()
             self.ed_pin.setEchoMode(QLineEdit.Password)
@@ -89,7 +93,8 @@ class AthleteFormDialog(QDialog):
         out = {"name": self.ed_name.text(), "age": self.sp_age.value(),
                "experience_years": self.sp_exp.value(),
                "skill_tier": self.cmb_skill.currentData(),
-               "username": self.ed_user.text().strip() or None}
+               "username": self.ed_user.text().strip() or None,
+               "is_vip": self.chk_vip.isChecked()}
         if self._user is None:
             out["pin"] = self.ed_pin.text()
         return out
@@ -215,7 +220,16 @@ class CoachPage(QWidget):
         self.btn_pin = QPushButton("ریست PIN")
         self.btn_pin.setObjectName("ghost")
         self.btn_pin.clicked.connect(self._reset_pin)
-        for b in (self.btn_add, self.btn_edit, self.btn_del, self.btn_pin):
+        self.btn_vip = QPushButton("👑 VIP")
+        self.btn_vip.setObjectName("gold")
+        self.btn_vip.setToolTip("عضویت/لغو عضویت VIP شناگر انتخاب‌شده")
+        self.btn_vip.clicked.connect(self._toggle_vip)
+        self.btn_hearts = QPushButton("💝 تشویقی")
+        self.btn_hearts.setObjectName("ghost")
+        self.btn_hearts.setToolTip("ارسال پیام تشویقی با قلب برای شناگر")
+        self.btn_hearts.clicked.connect(self._send_hearts)
+        for b in (self.btn_add, self.btn_edit, self.btn_del, self.btn_pin,
+                  self.btn_vip, self.btn_hearts):
             btn_row.addWidget(b)
         side_lay.addLayout(btn_row)
         split.addWidget(side)
@@ -247,9 +261,9 @@ class CoachPage(QWidget):
 
     def refresh_list(self) -> None:
         self.list.clear()
-        for u in self.auth.list_athletes():
-            item = QListWidgetItem("%s — %s (@%s)%s" % (
-                u.name, u.user_id, u.username,
+        for u in self.auth.list_athletes(vip_first=True):
+            item = QListWidgetItem("%s%s — %s (@%s)%s" % (
+                "👑 " if u.is_vip else "", u.name, u.user_id, u.username,
                 "" if u.active else " (غیرفعال)"))
             item.setData(Qt.UserRole, u.user_id)
             item.setTextAlignment(Qt.AlignRight | Qt.AlignAbsolute)
@@ -276,7 +290,8 @@ class CoachPage(QWidget):
             user = self.auth.create_athlete(
                 v["name"], v["pin"], age=v["age"],
                 experience_years=v["experience_years"],
-                skill_tier=v["skill_tier"], username=v["username"])
+                skill_tier=v["skill_tier"], username=v["username"],
+                is_vip=v["is_vip"])
         except AuthError as exc:
             QMessageBox.warning(self, "خطا", str(exc))
             return
@@ -297,7 +312,8 @@ class CoachPage(QWidget):
                                      experience_years=v["experience_years"],
                                      skill_tier=v["skill_tier"],
                                      username=(v["username"]
-                                               or self._current.username))
+                                               or self._current.username),
+                                     is_vip=v["is_vip"])
         except AuthError as exc:
             QMessageBox.warning(self, "خطا", str(exc))
             return
@@ -342,6 +358,39 @@ class CoachPage(QWidget):
             return
         notify(self, "PIN جدید ثبت شد", "success")
 
+    def _toggle_vip(self) -> None:
+        if not self._current:
+            return
+        try:
+            user = self.auth.set_vip(self._current.user_id,
+                                     not self._current.is_vip)
+        except AuthError as exc:
+            QMessageBox.warning(self, "خطا", str(exc))
+            return
+        if user.is_vip:
+            from ..celebration import celebrate
+            celebrate(self, "vip")
+            notify(self, "👑 %s عضو VIP شد" % user.name, "success")
+        else:
+            notify(self, "عضویت VIP %s لغو شد" % user.name, "info")
+        self.refresh_list()
+
+    def _send_hearts(self) -> None:
+        if not self._current:
+            return
+        note, ok = QInputDialog.getText(
+            self, "💝 پیام تشویقی",
+            "متن تشویقی برای %s:" % self._current.name,
+            QLineEdit.Normal, "آفرین قهرمان! 💪")
+        if not ok:
+            return
+        self.messages.send_encouragement(self._current.user_id,
+                                         self._current.name, note)
+        from ..celebration import celebrate
+        celebrate(self, "hearts")
+        notify(self, "💝 تشویقی برای %s ارسال شد" % self._current.name,
+               "success")
+
     # -- details ------------------------------------------------------------
     @staticmethod
     def _clear(widget: QWidget) -> QVBoxLayout:
@@ -374,6 +423,8 @@ class CoachPage(QWidget):
             fl.addWidget(_lab("سن: %s" % (u.age or "—")))
             fl.addWidget(_lab("سابقه: %s سال" % u.experience_years))
             fl.addWidget(_lab("سطح: %s" % SKILL_FA.get(u.skill_tier, "")))
+            if u.is_vip:
+                fl.addWidget(_lab("👑 عضو VIP باشگاه نخبگان", "goldTitle"))
             fl.addWidget(_lab("آخرین ورود: %s" % (u.last_login[:16] or "—"),
                                "faint"))
             btn_run = QPushButton("🎬 تحلیل ویدیوی جدید برای این شناگر")
@@ -511,7 +562,8 @@ class CoachPage(QWidget):
         btn_all.clicked.connect(self._mark_all_read)
         row.addWidget(btn_all)
         lay.addLayout(row)
-        messages = self.messages.inbox()
+        # inbound only: outbound 💝 encouragements live on the athlete page
+        messages = [m for m in self.messages.inbox() if not m.to_id]
         if not messages:
             lay.addWidget(_lab("هنوز گزارشی ثبت نشده است.", "muted"))
         for msg in messages[:80]:
@@ -558,5 +610,5 @@ class CoachPage(QWidget):
         """Enable/disable the panel based on the login role."""
         admin = session is not None and session.is_admin
         for w in (self.btn_add, self.btn_edit, self.btn_del, self.btn_pin,
-                  self.tabs):
+                  self.btn_vip, self.btn_hearts, self.tabs):
             w.setEnabled(admin)
