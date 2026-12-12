@@ -212,3 +212,17 @@ def test_login_status_colors_are_dark_for_the_light_card():
     # dark-on-light colors itself (the neon C.RED/C.GREEN are for dark UI).
     assert "#c81e1e" in text and "#15803d" in text
     assert "C.RED" not in text and "C.GREEN" not in text
+
+
+# ---------------------------------------- dialog & message-box readability
+def test_dialogs_have_an_explicit_dark_background():
+    # no rule -> native light background + light QWidget text = unreadable
+    assert "QDialog, QMessageBox {{" in RAW_STYLE
+    assert "QDialog QLabel, QMessageBox QLabel {{" in RAW_STYLE
+    assert "panel=C.PANEL" in RAW_STYLE or 'background: #0a1f36' in QSS
+
+
+def test_login_gate_light_card_still_wins_over_dark_dialogs():
+    # the login gate keeps its own light card via a more specific selector
+    assert "QDialog#loginGate {" in QSS
+    assert "background: #eef3f9" in QSS
