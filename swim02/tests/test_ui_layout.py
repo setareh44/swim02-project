@@ -177,3 +177,38 @@ def test_media_glyphs_exist():
     text = _src("app/icons.py")
     for name in ("media_play", "media_pause", "media_stop"):
         assert '"%s"' % name in text, name
+
+
+# ------------------------------------------------------- login gate contrast
+def test_login_gate_uses_the_light_card_stylesheet():
+    text = _src("app/login_dialog.py")
+    assert 'setObjectName("loginGate")' in text
+    assert "LOGIN_GATE_QSS" in text
+    assert "QDialog#loginGate" in RAW_STYLE
+
+
+def test_login_gate_rules_cover_every_widget_kind():
+    # labels, fields, tabs and dialog buttons must all be restyled -
+    # anything left on the dark theme would be unreadable on the card.
+    for selector in ("QDialog#loginGate QLabel {",
+                     "QDialog#loginGate QLineEdit {",
+                     "QDialog#loginGate QTabWidget::pane {",
+                     "QDialog#loginGate QTabBar::tab {",
+                     "QDialog#loginGate QTabBar::tab:selected {",
+                     "QDialog#loginGate QDialogButtonBox QPushButton {"):
+        assert selector in RAW_STYLE, selector
+
+
+def test_login_gate_text_is_black_on_light():
+    assert "background: #eef3f9" in RAW_STYLE      # the light card
+    assert "background: #ffffff" in RAW_STYLE      # fields / active tab
+    assert "color: #101418" in RAW_STYLE           # near-black labels
+    assert "color: #000000" in RAW_STYLE           # active tab
+
+
+def test_login_status_colors_are_dark_for_the_light_card():
+    text = _src("app/login_dialog.py")
+    # inline styles beat stylesheets, so the status label must carry
+    # dark-on-light colors itself (the neon C.RED/C.GREEN are for dark UI).
+    assert "#c81e1e" in text and "#15803d" in text
+    assert "C.RED" not in text and "C.GREEN" not in text
