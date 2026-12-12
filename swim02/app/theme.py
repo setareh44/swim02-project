@@ -621,3 +621,152 @@ QDialog#loginGate QDialogButtonBox QPushButton:hover {
     background: #e2ecf5;
 }
 """
+
+
+# --------------------------------------------------------------------------
+# 👑 تم طلایی-مشکی VIP (آبسیژن-گلد)
+# --------------------------------------------------------------------------
+# After a VIP athlete logs in, the whole app re-skins to obsidian & gold so
+# it FEELS exclusive. These rules are APPENDED after the ocean QSS, so with
+# equal specificity they win; the light login card keeps its own (more
+# specific #loginGate) selectors and is closed by then anyway.
+VIP_QSS_ADDON = """
+QWidget {{
+    color: {pearl};
+}}
+QToolTip {{
+    background: #141007;
+    color: {pearl};
+    border: 1px solid {gold};
+}}
+QFrame#card, QFrame#cardSoft {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(26, 20, 8, 0.96), stop:1 rgba(5, 4, 3, 0.97));
+    border: 1px solid rgba(217, 180, 92, 0.45);
+}}
+QFrame#kpi {{
+    border: 1px solid rgba(217, 180, 92, 0.40);
+}}
+QFrame#titleBar {{
+    background: rgba(5, 3, 0, 0.96);
+    border-bottom: 1px solid rgba(217, 180, 92, 0.50);
+}}
+QFrame#sidebar {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0d0a05, stop:1 #050403);
+    border-left: 1px solid rgba(217, 180, 92, 0.40);
+}}
+QFrame#navItem[hovered="true"] {{
+    background: rgba(217, 180, 92, 0.10);
+}}
+QFrame#navItem[selected="true"],
+QFrame#navItem[accent="cyan"][selected="true"],
+QFrame#navItem[accent="teal"][selected="true"],
+QFrame#navItem[accent="violet"][selected="true"],
+QFrame#navItem[accent="gold"][selected="true"],
+QFrame#navItem[accent="green"][selected="true"],
+QFrame#navItem[accent="rose"][selected="true"] {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(217, 180, 92, 0.28), stop:1 rgba(217, 180, 92, 0.06));
+    border: 1px solid rgba(217, 180, 92, 0.55);
+}}
+QPushButton {{
+    border: 1px solid rgba(217, 180, 92, 0.35);
+}}
+QPushButton:hover {{ border-color: {gold}; background: #1a1408; }}
+QPushButton#primary {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #f0dcae, stop:1 #d9b45c);
+    color: #2a1f08;
+}}
+QPushButton#primary:hover {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #f7e9c8, stop:1 #e6c87a);
+}}
+QPushButton#ghost {{
+    border: 1px solid rgba(217, 180, 92, 0.55);
+}}
+QTabWidget::pane {{
+    background: #0a0805;
+    border: 1px solid rgba(217, 180, 92, 0.45);
+}}
+QTabBar::tab:selected {{
+    background: #0a0805;
+    color: {pearl};
+    border-top: 2px solid {gold};
+}}
+QListWidget {{
+    background: #0a0805;
+    border: 1px solid rgba(217, 180, 92, 0.45);
+}}
+QListWidget::item:selected {{
+    background: rgba(217, 180, 92, 0.22);
+    border: 1px solid rgba(217, 180, 92, 0.60);
+}}
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
+    background: rgba(5, 4, 3, 0.92);
+    border: 1px solid rgba(217, 180, 92, 0.40);
+}}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{
+    border: 1px solid {gold};
+}}
+QProgressBar::chunk {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 #8a6d2f, stop:0.5 #d9b45c, stop:1 #f0dcae);
+}}
+QSlider::sub-page:horizontal {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 #8a6d2f, stop:1 {gold});
+}}
+QSlider::handle:horizontal {{
+    border: 2px solid {gold};
+}}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{
+    background: #8a6d2f;
+}}
+QDialog, QMessageBox {{
+    background: #0a0805;
+}}
+QDialog QLabel, QMessageBox QLabel {{
+    color: {pearl};
+}}
+QPlainTextEdit, QTextEdit {{
+    border: 1px solid rgba(217, 180, 92, 0.40);
+}}
+QFrame#stageRun {{
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+        stop:0 rgba(217, 180, 92, 0.22), stop:1 rgba(217, 180, 92, 0.03));
+    border: 1px solid rgba(217, 180, 92, 0.60);
+}}
+""".format(gold=C.GOLD, pearl=C.PEARL)
+
+
+def apply_vip_palette(app: QApplication) -> None:
+    """Obsidian & gold palette for VIP members."""
+    pal = QPalette()
+    pal.setColor(QPalette.Window, QColor("#050403"))
+    pal.setColor(QPalette.WindowText, QColor(C.PEARL))
+    pal.setColor(QPalette.Base, QColor("#050403"))
+    pal.setColor(QPalette.AlternateBase, QColor("#141007"))
+    pal.setColor(QPalette.ToolTipBase, QColor("#141007"))
+    pal.setColor(QPalette.ToolTipText, QColor(C.PEARL))
+    pal.setColor(QPalette.Text, QColor(C.PEARL))
+    pal.setColor(QPalette.Button, QColor("#141007"))
+    pal.setColor(QPalette.ButtonText, QColor(C.PEARL))
+    pal.setColor(QPalette.PlaceholderText, QColor("#8a7a55"))
+    pal.setColor(QPalette.Highlight, QColor(C.GOLD))
+    pal.setColor(QPalette.HighlightedText, QColor("#1a1206"))
+    pal.setColor(QPalette.BrightText, QColor(C.RED))
+    pal.setColor(QPalette.Disabled, QPalette.Text, QColor("#6e6250"))
+    pal.setColor(QPalette.Disabled, QPalette.ButtonText, QColor("#6e6250"))
+    app.setPalette(pal)
+
+
+def apply_theme(app: QApplication, vip: bool = False) -> None:
+    """Re-skin the whole app: obsidian & gold for VIPs, ocean for others."""
+    if vip:
+        apply_vip_palette(app)
+        app.setStyleSheet(QSS + VIP_QSS_ADDON)
+    else:
+        apply_palette(app)
+        app.setStyleSheet(QSS)

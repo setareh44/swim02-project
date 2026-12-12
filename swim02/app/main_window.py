@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import (QBoxLayout, QDialog, QFrame, QGridLayout,
-                               QHBoxLayout, QLabel, QPushButton,
+from PySide6.QtWidgets import (QApplication, QBoxLayout, QDialog, QFrame,
+                               QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
 from . import about_info, diagnostics, icons, prefs
@@ -16,7 +16,7 @@ from .rtl import apply_rtl_tree
 from .gl_background import PoolBackground, _GLCanvas
 from .pipeline_worker import AnalysisWorker
 from .sound import play_startup_sound
-from .theme import C
+from .theme import C, apply_theme
 from .toast import notify
 from .pages.analyze_page import AnalyzePage
 from .pages.athlete_page import AthletePage
@@ -50,6 +50,7 @@ class NavItem(QFrame):
         self.icon_name = icon_name
         self._accent_name, self._accent_color = accent
         self.setProperty("accent", self._accent_name)
+        self._vip_mode = False
         # جهت‌گیری خود ویجت هم چپ‌به‌راست است تا Qt هنگام تغییر جهت سراسری،
         # جای آیکون و متن را جابه‌جا نکند.
         self.setLayoutDirection(Qt.LeftToRight)
@@ -82,6 +83,11 @@ class NavItem(QFrame):
         self._refresh()
         self._apply_colors()
 
+    def set_vip_mode(self, vip: bool) -> None:
+        """Gold icons for VIP members, section accents for everyone else."""
+        self._vip_mode = bool(vip)
+        self._apply_colors()
+
     def set_disabled(self, off: bool) -> None:
         self.setProperty("disabled", bool(off))
         self.setEnabled(not off)
@@ -95,7 +101,10 @@ class NavItem(QFrame):
         if not self.isEnabled():
             color = C.FAINT
         elif self.property("selected"):
-            color = getattr(self, "_accent_color", C.CYAN)
+            if getattr(self, "_vip_mode", False):
+                color = C.GOLD
+            else:
+                color = getattr(self, "_accent_color", C.CYAN)
         elif self.property("hovered"):
             color = C.TEXT
         else:
@@ -507,6 +516,13 @@ class MainWindow(QWidget):
             self.user_lbl.setText("👤 %s\n(%s)" % (session.display_name,
                                                   role))
             self.btn_logout.setVisible(self.auth_required)
+        # 👑 VIP athletes get the obsidian & gold skin; everyone else ocean
+        vip = session is not None and getattr(session, "is_vip", False)
+        app = QApplication.instance()
+        if app is not None:
+            apply_theme(app, vip=vip)
+        for b in self.navs:
+            b.set_vip_mode(vip)
         self._refresh_nav_access()
         # athletes always land inside their own file, never on video/analysis
         if self._is_athlete_session():

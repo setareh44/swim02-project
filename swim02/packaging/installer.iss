@@ -14,7 +14,7 @@ AppId={{8A2F4C1E-2B77-4C2B-9E4A-1F0C7B3D5E11}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\{#MyAppName}
+DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 ; 64-bit only build target
@@ -28,8 +28,9 @@ OutputDir=..\dist
 OutputBaseFilename=Setargan-Darya-Setup
 SetupIconFile=swim_ai.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
-; the app writes nothing into its own folder, so a normal user install is fine
-PrivilegesRequiredOverridesAllowed=dialog
+; per-user install: no admin rights needed (school/club PCs), and user data in
+; %LOCALAPPDATA% survives updates; the app never writes into its own folder
+PrivilegesRequired=lowest
 MinVersion=10.0
 
 [Languages]

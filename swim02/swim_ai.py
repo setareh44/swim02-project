@@ -917,7 +917,7 @@ class PoseExtractor:
             candidates.append(env_path)
         candidates += [os.path.join(root, "models", fname),
                        os.path.join(os.getcwd(), "models", fname)]
-        # نصب‌شده در Program Files قابل نوشتن نیست؛ پوشه مدل کاربر را هم بگرد
+        # اگر پوشهٔ نصب قابل نوشتن نبود، مدلِ پوشهٔ کاربر را هم بگرد
         if os.environ.get("LOCALAPPDATA"):
             candidates.append(os.path.join(os.environ["LOCALAPPDATA"],
                                            "Setargan-Darya", "models", fname))
@@ -938,7 +938,7 @@ class PoseExtractor:
         url = _TASK_MODEL_URL.format(name=name, file=fname)
         dst = os.path.join(root, "models", fname)
         if not os.access(os.path.dirname(dst) or ".", os.W_OK):
-            # e.g. installed under C:\Program Files
+            # e.g. installed for all users into a read-only folder
             base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
             dst = os.path.join(base, "Setargan-Darya", "models", fname)
         try:
