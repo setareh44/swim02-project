@@ -249,5 +249,15 @@ class AnalyzePage(QWidget):
         for t in tiles:
             self.kpi_row.addWidget(t)
 
+    def hideEvent(self, e):                            # noqa: N802 (Qt API)
+        # پخشِ پنهان (رفتن به صفحه دیگر / مینیمایز) فقط CPU می‌سوزاند و
+        # پس‌زمینه را فریز نگه می‌دارد؛ نگهش می‌داریم. (دیالوگ بزرگ‌نما
+        # صفحه را پنهان نمی‌کند، پس پخش زیر آن ادامه دارد.)
+        try:
+            self.player.pause()
+        except Exception:                              # noqa: BLE001
+            pass
+        super().hideEvent(e)
+
     def shutdown(self):
         self.player.shutdown()

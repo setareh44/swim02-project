@@ -416,6 +416,7 @@ class MainWindow(QWidget):
         self.analyze.goto_report.connect(lambda: self.set_page(3))
         self.analyze.retry.connect(self._retry)
         self.analyze.cancel_requested.connect(self._cancel_analysis)
+        self.analyze.player.playing_changed.connect(self._on_playback_toggled)
         self.coach.run_for_athlete.connect(self._run_for_athlete)
         self.set_page(0, quiet=True)
         self.set_session(self.session)
@@ -659,6 +660,20 @@ class MainWindow(QWidget):
         """دکمه «توقف تحلیل»: پایپلاین بین فریم‌ها متوقف می‌شود."""
         if self._worker is not None:
             self._worker.stop()
+
+    def _on_playback_toggled(self, playing: bool):
+        """حین پخش ویدیو، انیمیشن GL پس‌زمینه می‌خوابد (مثل حین تحلیل).
+
+        ترکیب «GL متحرک + پخش ۳۰فریمی + اسکلت» روی درایورهای ضعیف ویندوز
+        همان چیزی است که هنگ/کرش نیتیو می‌ساخت.
+        """
+        try:
+            if playing:
+                self.bg.pause()
+            elif self._thread is None or not self._thread.isRunning():
+                self.bg.resume()     # وسط تحلیل، خاموش می‌ماند
+        except Exception:                              # noqa: BLE001
+            pass
 
     def _resume_background(self):
         try:

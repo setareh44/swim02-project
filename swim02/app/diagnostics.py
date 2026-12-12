@@ -133,6 +133,59 @@ def install_thread_excepthook(on_text=None) -> None:
         pass
 
 
+_hang_timer = None          # ارجاع زنده نگه‌داشته می‌شود (وگرنه GC می‌کشدش)
+
+
+def install_hang_watchdog(stall_s: float = 60.0,
+                          check_s: float = 10.0) -> bool:
+    """نگهبان هنگ: اگر حلقهٔ رویداد بیش از stall_s ثانیه قفل شود، استک همهٔ
+    نخ‌ها در fatal.log می‌افتد تا اجرای بعدی علت واقعی را نشان بدهد.
+
+    یک QTimer هر check_s ثانیه تایمر faulthandler را از نو مسلح می‌کند؛ پس
+    تا حلقه زنده است هیچ‌وقت شلیک نمی‌شود. بدون Qt یا بدون فایل لاگ،
+    بی‌سروصدا False برمی‌گرداند.
+    """
+    global _hang_timer
+    try:
+        from PySide6.QtCore import QTimer
+    except Exception:                                  # noqa: BLE001
+        return False
+    stream = _fault_stream
+    if stream is None:
+        return False
+
+    def _rearm() -> None:
+        try:
+            faulthandler.cancel_dump_traceback_later()
+        except Exception:                              # noqa: BLE001
+            pass
+        try:
+            faulthandler.dump_traceback_later(stall_s, file=stream)
+        except Exception:                              # noqa: BLE001
+            pass
+
+    try:
+        timer = QTimer()
+        timer.setInterval(max(1, int(check_s * 1000)))
+        timer.timeout.connect(_rearm)
+        timer.start()
+    except Exception:                                  # noqa: BLE001
+        return False
+    _hang_timer = timer
+    _rearm()
+    return True
+
+
+def cancel_hang_watchdog() -> None:
+    """خاموش‌کردن نگهبان هنگ (موقع خروج تمیز از برنامه)."""
+    global _hang_timer
+    _hang_timer = None
+    try:
+        faulthandler.cancel_dump_traceback_later()
+    except Exception:                                  # noqa: BLE001
+        pass
+
+
 # ---------------------------------------------------------------------------
 # نشانگر تحلیل (برای فهمیدن کرش ناگهانی)
 # ---------------------------------------------------------------------------
