@@ -274,15 +274,42 @@ class VideoPlayer(QFrame):
         self._render_current()
         self.frame_changed.emit(i)
 
+    def _compose_frame(self) -> np.ndarray:
+        """فریم جاری با اورلی اسکلت (ممکن است خطا بده؛ صداکننده مهارش می‌کند)."""
+        frame = self._frame
+        hud_source = self.cmb_source.currentData() == "hud"
+        if self._show_skeleton and self._results is not None and not hud_source:
+            frame = self._draw_skeleton(frame.copy(), self._frame_idx_shown)
+        return frame
+
+    def current_display_frame(self):
+        """همینی که الان روی صفحه است (BGR) یا None. هرگز خطا نمی‌دهد."""
+        if self._frame is None:
+            return None
+        try:
+            return self._compose_frame()
+        except Exception:                              # noqa: BLE001
+            return self._frame
+
+    @property
+    def has_media(self) -> bool:
+        return self._cap is not None
+
+    @property
+    def is_playing(self) -> bool:
+        return self._timer.isActive()
+
+    def time_text(self) -> str:
+        return self.lbl_time.text()
+
     def _render_current(self):
         """نمایش فریم کش‌شده در اندازه فعلی صفحه (بدون خواندن دوباره ویدیو)."""
         if self._frame is None:
             return
         frame = self._frame
-        hud_source = self.cmb_source.currentData() == "hud"
-        if self._show_skeleton and self._results is not None and not hud_source:
+        if self._show_skeleton and self._results is not None:
             try:
-                frame = self._draw_skeleton(frame.copy(), self._frame_idx_shown)
+                frame = self._compose_frame()
             except Exception as exc:  # noqa: BLE001
                 # رسم اسکلت هرگز نباید پخش ویدیو را متوقف کند؛ یک بار خاموش می‌شود
                 self._skeleton_broken = True

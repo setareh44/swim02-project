@@ -217,11 +217,25 @@ def test_player_guards_drawing_failures(monkeypatch):
     src = (pathlib.Path(__file__).resolve().parents[1]
            / "app" / "video_player.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
+    # helpers that draw (one indirection level, e.g. _compose_frame)
+    draws = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            seg = ast.get_source_segment(src, node) or ""
+            if "_draw_skeleton" in seg:
+                draws.add(node.name)
     handler_ok = False
     for node in ast.walk(tree):
         if isinstance(node, ast.Try):
-            body = ast.dump(ast.Module(body=node.body, type_ignores=[]))
-            if "_draw_skeleton" in body:
+            called = set()
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Call):
+                    f = sub.func
+                    if isinstance(f, ast.Name):
+                        called.add(f.id)
+                    elif isinstance(f, ast.Attribute):
+                        called.add(f.attr)
+            if "_draw_skeleton" in called or (called & draws):
                 handler = ast.dump(ast.Module(body=node.handlers,
                                               type_ignores=[]))
                 handler_ok = "_skeleton_broken" in handler

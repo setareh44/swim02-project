@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel,
 from .. import icons
 from ..labels import STAGES, STYLE_FA
 from ..theme import C
+from ..video_lightbox import VideoLightbox
 from ..video_player import VideoPlayer
 from ..widgets import KpiTile, SectionHeader, StageCard, card, fmt_num
 
@@ -110,6 +111,8 @@ class AnalyzePage(QWidget):
         rl.addWidget(SectionHeader("نتیجه تحلیل و پخش ویدیو", "video"))
         self.player = VideoPlayer()
         rl.addWidget(self.player)
+        # click-to-enlarge: the filter reference must stay alive
+        self._lightbox_filter = VideoLightbox.attach(self.player)
 
         self.kpi_row = QHBoxLayout()
         self.kpi_row.setSpacing(10)
@@ -220,6 +223,9 @@ class AnalyzePage(QWidget):
                     icon_name="chart", accent=C.VIOLET),
             KpiTile("تقارن", fmt_num(r.sym.global_pct, "%.0f"), "٪",
                     icon_name="body", accent=C.GREEN),
+            KpiTile("اعتماد تحلیل", fmt_num(r.confr.reliability, "%.0f"),
+                    "از ۱۰۰", icon_name="check", accent=C.GOLD,
+                    hint="نمره اعتماد کلیپ"),
         ]
         for t in tiles:
             self.kpi_row.addWidget(t)
