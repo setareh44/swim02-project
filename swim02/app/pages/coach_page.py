@@ -370,8 +370,11 @@ class CoachPage(QWidget):
             QMessageBox.warning(self, "خطا", str(exc))
             return
         if user.is_vip:
-            from ..celebration import celebrate
-            celebrate(self, "vip")
+            try:
+                from ..celebration import celebrate
+                celebrate(self, "vip")
+            except Exception:                      # noqa: BLE001 - confetti
+                pass                               # must never break the toggle
             notify(self, "👑 %s عضو VIP شد" % user.name, "success")
         else:
             notify(self, "عضویت VIP %s لغو شد" % user.name, "info")
@@ -388,8 +391,11 @@ class CoachPage(QWidget):
             return
         self.messages.send_encouragement(self._current.user_id,
                                          self._current.name, note)
-        from ..celebration import celebrate
-        celebrate(self, "hearts")
+        try:
+            from ..celebration import celebrate
+            celebrate(self, "hearts")
+        except Exception:                          # noqa: BLE001 - confetti
+            pass                                   # must never break the send
         notify(self, "💝 تشویقی برای %s ارسال شد" % self._current.name,
                "success")
 

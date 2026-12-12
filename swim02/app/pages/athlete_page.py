@@ -140,8 +140,11 @@ class AthletePage(QWidget):
             self.lay.addWidget(f)
             self._cards.append(f)
             if self.isVisible() and any(not m.read for m in hearts):
-                from ..celebration import celebrate
-                celebrate(self, "hearts")
+                try:
+                    from ..celebration import celebrate
+                    celebrate(self, "hearts")
+                except Exception:                  # noqa: BLE001 - confetti
+                    pass                           # must never break the page
                 for m in hearts:
                     self._messages.mark_read(m.msg_id)
 
