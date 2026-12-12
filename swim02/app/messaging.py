@@ -30,7 +30,8 @@ class Message:
     created_at: str
     from_id: str
     from_name: str
-    kind: str = "compliance"       # compliance | note | system
+    kind: str = "compliance"       # compliance | note | system | hearts
+    to_id: str = ""               # "" = coach inbox (inbound); else recipient
     title_fa: str = ""
     title_fn: str = ""
     body_fa: str = ""
@@ -101,14 +102,14 @@ class MessageStore:
     # -- API --------------------------------------------------------------
     def send(self, from_id: str, from_name: str, title_fa: str,
              title_fn: str, body_fa: str = "", body_fn: str = "",
-             kind: str = "compliance") -> Message:
+             kind: str = "compliance", to_id: str = "") -> Message:
         stamp = utcnow_iso().replace(":", "").replace("+", "z")
         token = secrets.token_hex(3).upper()
         msg = Message(msg_id="MSG-%s-%s" % (stamp, token),
                       created_at=utcnow_iso(),
                       from_id=from_id, from_name=from_name, kind=kind,
                       title_fa=title_fa, title_fn=title_fn,
-                      body_fa=body_fa, body_fn=body_fn)
+                      body_fa=body_fa, body_fn=body_fn, to_id=to_id)
         messages = self._read_all()
         messages.append(msg)
         messages = messages[-MAX_MESSAGES:]
@@ -126,8 +127,29 @@ class MessageStore:
         return ([m for m in messages if not m.read]
                 + [m for m in messages if m.read])
 
-    def unread_count(self) -> int:
-        return sum(1 for m in self._read_all() if not m.read)
+    def unread_count(self, inbound_only: bool = True) -> int:
+        """Unread coach-inbox messages (outbound hearts are not inbound)."""
+        return sum(1 for m in self._read_all()
+                   if not m.read and (not inbound_only or not m.to_id))
+
+    def for_recipient(self, user_id: str, kind: str = "",
+                      unread_only: bool = False) -> List[Message]:
+        """Newest-first messages addressed to one swimmer (💝 hearts live here)."""
+        out = [m for m in self.inbox(unread_first=False)
+               if m.to_id == user_id and (not kind or m.kind == kind)]
+        if unread_only:
+            out = [m for m in out if not m.read]
+        return out
+
+    def send_encouragement(self, to_id: str, to_name: str,
+                           note: str) -> Message:
+        """Coach → swimmer 💝 (shows on the athlete page with hearts)."""
+        note = (note or "").strip() or "آفرین قهرمان! 💪"
+        return self.send("ADMIN", "مربی",
+                         title_fa="💝 تشویقی برای %s" % to_name,
+                         title_fn="Encouragement for %s" % to_name,
+                         body_fa=note, body_fn=note,
+                         kind="hearts", to_id=to_id)
 
     def mark_read(self, msg_id: str) -> bool:
         messages = self._read_all()

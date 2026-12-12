@@ -155,6 +155,7 @@ class User:
     created_at: str = ""
     last_login: str = ""
     active: bool = True
+    is_vip: bool = False              # elite club member (white-glove care)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -176,7 +177,7 @@ class User:
                     setattr(user, key, int(val or 0))
                 elif key == "experience_years":
                     setattr(user, key, float(val or 0.0))
-                elif key == "active":
+                elif key in ("active", "is_vip"):
                     setattr(user, key, bool(val))
                 elif key == "username":
                     setattr(user, key, str(val or "").strip().lower())
@@ -210,6 +211,7 @@ class Session:
     user_id: str
     display_name: str
     login_at: str = ""
+    is_vip: bool = False
 
     @property
     def is_admin(self) -> bool:
@@ -448,7 +450,8 @@ class AuthService:
                        experience_years: float = 0.0,
                        skill_tier: str = "beginner",
                        user_id: Optional[str] = None,
-                       username: Optional[str] = None) -> User:
+                       username: Optional[str] = None,
+                       is_vip: bool = False) -> User:
         name = (name or "").strip()
         if not name:
             raise AuthError("Nam-e shenagar nemitavanad khali bashad.")
@@ -467,7 +470,8 @@ class AuthService:
             username=uname,
             age=max(0, int(age or 0)),
             experience_years=max(0.0, float(experience_years or 0.0)),
-            skill_tier=skill_tier, created_at=utcnow_iso(), active=True)
+            skill_tier=skill_tier, created_at=utcnow_iso(), active=True,
+            is_vip=bool(is_vip))
         self.store.put(user)
         alog("Shenagar-e jadid sakhte shod: %s (@%s)" % (uid, uname))
         return user
@@ -488,7 +492,7 @@ class AuthService:
         self.store.put(user)
         alog("Vorood-e shenagar movafagh: %s" % user.user_id)
         return Session(UserRole.ATHLETE, user.user_id, user.name,
-                       utcnow_iso())
+                       utcnow_iso(), user.is_vip)
 
     def change_athlete_secret(self, user_id: str, old_secret: str,
                               new_secret: str) -> None:
@@ -527,7 +531,8 @@ class AuthService:
                        experience_years: Optional[float] = None,
                        skill_tier: Optional[str] = None,
                        active: Optional[bool] = None,
-                       username: Optional[str] = None) -> User:
+                       username: Optional[str] = None,
+                       is_vip: Optional[bool] = None) -> User:
         user = self.store.get(user_id)
         if user is None or user.role != UserRole.ATHLETE:
             raise AuthError("Shenagar peyda nashod: %s" % user_id)
@@ -549,8 +554,14 @@ class AuthService:
         if username is not None:
             user.username = self._check_username(username,
                                                  ignore_id=user.user_id)
+        if is_vip is not None:
+            user.is_vip = bool(is_vip)
         self.store.put(user)
         return user
+
+    def set_vip(self, user_id: str, flag: bool) -> User:
+        """Join/leave the elite club (coach action, instantly persisted)."""
+        return self.update_athlete(user_id, is_vip=bool(flag))
 
     def remove_athlete(self, user_id: str) -> None:
         user = self.store.get(user_id)
@@ -559,5 +570,9 @@ class AuthService:
         self.store.remove(user_id)
         alog("Shenagar hazf shod: %s" % user_id)
 
-    def list_athletes(self, active_only: bool = False) -> List[User]:
-        return self.store.all(role=UserRole.ATHLETE, active_only=active_only)
+    def list_athletes(self, active_only: bool = False,
+                      vip_first: bool = False) -> List[User]:
+        users = self.store.all(role=UserRole.ATHLETE, active_only=active_only)
+        if vip_first:
+            users = sorted(users, key=lambda u: (not u.is_vip, u.name))
+        return users

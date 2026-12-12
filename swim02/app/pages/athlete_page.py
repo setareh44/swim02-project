@@ -13,7 +13,7 @@ from ..audio import AudioService
 from ..auth import Session, SKILL_FA, User
 from ..compliance import ComplianceStore
 from ..history import HistoryStore, ProgressTracker
-from ..messaging import ComplianceNotifier
+from ..messaging import ComplianceNotifier, MessageStore
 from ..plans import PlanStore
 from ..theme import C
 from ..toast import notify
@@ -39,6 +39,7 @@ class AthletePage(QWidget):
         self._plans = PlanStore()
         self._compliance = ComplianceStore()
         self._notifier = ComplianceNotifier()
+        self._messages = MessageStore()
         self._chk_diet: Optional[QCheckBox] = None
         self._chk_work: Optional[QCheckBox] = None
         self._note_edit: Optional[QLineEdit] = None
@@ -111,6 +112,38 @@ class AthletePage(QWidget):
         ]
         for i, (t, v, u, ic, ac) in enumerate(kpis):
             self.grid.addWidget(KpiTile(t, v, u, ic, ac), 0, i)
+
+        # 👑 elite banner: the club pays special attention to VIP members
+        if user.is_vip:
+            f, lay = card()
+            f.setObjectName("vipCard")
+            lay.addWidget(_lab("👑 عضو VIP باشگاه نخبگان ستارگان دریا",
+                               "goldTitle"))
+            lay.addWidget(_lab("مربی شما برای پیشرفت شما توجه ویژه دارد؛ "
+                               "گزارش‌ها و پیام‌های شما در اولویت بررسی است.",
+                               "pearl"))
+            self.lay.addWidget(f)
+            self._cards.append(f)
+
+        # 💝 encouragements from the coach (unread ones burst into hearts)
+        hearts = self._messages.for_recipient(uid, kind="hearts")
+        if hearts:
+            f, lay = card()
+            f.setObjectName("vipCard")
+            lay.addWidget(SectionHeader("💝 پیام‌های تشویقی مربی", "info"))
+            for m in hearts[:3]:
+                t = _lab("«%s»" % (m.body_fa or m.title_fa))
+                t.setStyleSheet("font-size:14px; color:%s;" % C.CHAMPAGNE)
+                lay.addWidget(t)
+                lay.addWidget(_lab("— %s | %s"
+                                   % (m.from_name, m.created_at[:16]), "faint"))
+            self.lay.addWidget(f)
+            self._cards.append(f)
+            if self.isVisible() and any(not m.read for m in hearts):
+                from ..celebration import celebrate
+                celebrate(self, "hearts")
+                for m in hearts:
+                    self._messages.mark_read(m.msg_id)
 
         # daily compliance tracker -> auto message to the coach
         f, lay = card()
@@ -232,6 +265,29 @@ class AthletePage(QWidget):
                     "%.2f" % s.mean_speed if s.mean_speed else "—",
                     "%.0f" % s.symmetry if s.symmetry else "—"),
                 "muted"))
+        self.lay.addWidget(f)
+        self._cards.append(f)
+
+        # 👪 parents corner: plain-language summary, real data only
+        f, lay = card()
+        lay.addWidget(SectionHeader("👪 گوشهٔ والدین", "user"))
+        lay.addWidget(_lab("انضباط روزانه (رژیم و تمرین): %s"
+                           % self._compliance.summary_fa(uid), "pearl"))
+        if last:
+            lay.addWidget(_lab(
+                "آخرین تحلیل ثبت‌شده: %s — سبک %s | SPM %s | SWOLF %s" % (
+                    last.date_iso[:10], last.style or "—",
+                    "%.1f" % last.spm if last.spm else "—",
+                    "%.1f" % last.swolf if last.swolf else "—"), "pearl"))
+        else:
+            lay.addWidget(_lab("هنوز تحلیلی برای فرزند شما ثبت نشده است.",
+                               "pearl"))
+        trend_fa = {"improving": "رو به بهبود ↑", "declining": "نیازمند توجه ↓",
+                    "stable": "ثابت →"}.get(tracker.overall(), "—")
+        lay.addWidget(_lab("روند کلی پیشرفت: %s (بر اساس %d جلسه ثبت‌شده)"
+                           % (trend_fa, len(summaries)), "pearl"))
+        lay.addWidget(_lab("💡 برای برنامهٔ اختصاصی بعدی، با مربی در میان "
+                           "بگذارید.", "faint"))
         self.lay.addWidget(f)
         self._cards.append(f)
 

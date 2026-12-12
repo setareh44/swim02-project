@@ -2,7 +2,7 @@
 """پنجره اصلی: فریم‌لس با نوار عنوان سفارشی، سایدبار، پس‌زمینه OpenGL و ناوبری."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, Qt, QThread, Signal
+from PySide6.QtCore import QPoint, QRect, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QBoxLayout, QDialog, QFrame, QGridLayout,
                                QHBoxLayout, QLabel, QPushButton,
@@ -474,11 +474,31 @@ class MainWindow(QWidget):
             self.user_lbl.setText("")
             self.btn_logout.setVisible(False)
         else:
-            role = "مدیر/مربی" if session.is_admin else "شناگر"
+            if session.is_admin:
+                role = "مدیر/مربی"
+            elif getattr(session, "is_vip", False):
+                role = "شناگر 👑 VIP"
+            else:
+                role = "شناگر"
             self.user_lbl.setText("👤 %s\n(%s)" % (session.display_name,
                                                   role))
             self.btn_logout.setVisible(self.auth_required)
         self._refresh_nav_access()
+        # white-glove welcome for elite members (deferred: the window may
+        # still be hidden when the session is attached at startup)
+        if session is not None and getattr(session, "is_vip", False):
+            QTimer.singleShot(900, self._vip_welcome)
+
+    def _vip_welcome(self) -> None:
+        if self.session is None or not getattr(self.session, "is_vip", False):
+            return
+        try:
+            from .celebration import celebrate
+            celebrate(self, "vip")
+        except Exception:                              # noqa: BLE001
+            pass
+        notify(self, "👑 خوش آمدید، عضو VIP باشگاه نخبگان! مربی شما در "
+                     "انتظار گزارش امروز شماست.", "success", 6000)
 
     def _logout(self) -> None:
         from .login_dialog import LoginDialog, QuoteDialog
