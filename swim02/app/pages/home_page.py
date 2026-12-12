@@ -234,11 +234,22 @@ class HomePage(QWidget):
         self.btn_start.setEnabled(False)
         self.btn_start.clicked.connect(self._start)
         cta.addWidget(self.btn_start)
+        self.btn_demo = QPushButton("  🎬 دموی زنده (بدون نیاز به ویدیو)")
+        self.btn_demo.setObjectName("ghost")
+        self.btn_demo.setIcon(icons.icon("play", C.TEAL, 20))
+        self.btn_demo.setToolTip("نمایش نمونهٔ معیار ۵۰ متر کرال برای ارائه "
+                                 "به اسپانسر — بدون آپلود ویدیو")
+        self.btn_demo.clicked.connect(self._demo)
+        cta.addWidget(self.btn_demo)
         cta.addStretch(1)
         blay.addLayout(cta)
         blay.addStretch(1)
 
     # ------------------------------------------------------------------
+    def _demo(self):
+        from ..showcase_dialog import run_showcase
+        run_showcase(self)
+
     def _pick(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "انتخاب ویدیوی شنا", os.path.expanduser("~"),

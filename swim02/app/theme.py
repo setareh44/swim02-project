@@ -407,6 +407,60 @@ QDialog, QMessageBox {{
 QDialog QLabel, QMessageBox QLabel {{
     color: {text};
 }}
+
+/* ---------- زبانه‌ها و فهرست‌ها ---------- */
+/* QTabWidget/QTabBar هیچ قاعده‌ای نداشت و پنل مربی (۵ زبانه + فهرست
+   شناگران) با سفیدِ سیستمی ویندوز باز می‌شد. این قواعد تیره، همهٔ
+   زبانه‌های برنامه را خوانا می‌کند؛ کارت روشن ورود با سلکتور خاص‌تر
+   #loginGate دست‌نخورده می‌ماند. */
+QTabWidget::pane {{
+    background: {panel};
+    border: 1px solid {border};
+    border-radius: 12px;
+    top: -1px;
+}}
+QTabWidget::tab-bar {{
+    alignment: right;
+}}
+QTabBar::tab {{
+    background: {panel2};
+    color: {muted};
+    border: 1px solid {border};
+    border-bottom: none;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    padding: 8px 18px;
+    margin-right: 4px;
+    font-weight: 600;
+}}
+QTabBar::tab:hover {{
+    background: {border_hi};
+    color: {text};
+}}
+QTabBar::tab:selected {{
+    background: {panel};
+    color: {text};
+    font-weight: 800;
+}}
+QListWidget {{
+    background: {panel};
+    border: 1px solid {border};
+    border-radius: 12px;
+    color: {text};
+    padding: 6px;
+}}
+QListWidget::item {{
+    border-radius: 8px;
+    padding: 6px 8px;
+}}
+QListWidget::item:hover {{
+    background: rgba(34, 211, 238, 0.08);
+}}
+QListWidget::item:selected {{
+    background: rgba(34, 211, 238, 0.18);
+    color: {text};
+    border: 1px solid {border_hi};
+}}
 """.format(
     text=C.TEXT, muted=C.MUTED, faint=C.FAINT,
     panel=C.PANEL,

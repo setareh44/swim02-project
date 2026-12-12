@@ -226,3 +226,29 @@ def test_login_gate_light_card_still_wins_over_dark_dialogs():
     # the login gate keeps its own light card via a more specific selector
     assert "QDialog#loginGate {" in QSS
     assert "background: #eef3f9" in QSS
+
+
+# --------------------------------------------- dark tabs & lists (coach panel)
+def test_coach_panel_tabs_are_dark_and_readable():
+    for selector in ("QTabWidget::pane {{",
+                     "QTabBar::tab {{",
+                     "QTabBar::tab:hover {{",
+                     "QTabBar::tab:selected {{"):
+        assert selector in RAW_STYLE, selector
+    pane = _rule("QTabWidget::pane")
+    assert "{panel}" in pane                    # dark panel, not native white
+    selected = _rule("QTabBar::tab:selected")
+    assert "{panel}" in selected and "{text}" in selected
+
+
+def test_athlete_list_is_dark_with_visible_selection():
+    for selector in ("QListWidget {{",
+                     "QListWidget::item:selected {{"):
+        assert selector in RAW_STYLE, selector
+    assert "{panel}" in _rule("QListWidget")
+
+
+def test_login_gate_light_tabs_still_win():
+    # app-level tab rules must not bleach the login card's white tabs
+    assert "QDialog#loginGate QTabWidget::pane {" in QSS
+    assert "QDialog#loginGate QTabBar::tab:selected {" in QSS
