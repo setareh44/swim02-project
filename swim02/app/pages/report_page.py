@@ -300,13 +300,14 @@ class ReportPage(QWidget):
     # ------------------------------------------------------------------
     def _header(self, r):
         c, lay = card()
+        c.setObjectName("vipCard")          # executive card for parents
         top = QHBoxLayout()
         col = QVBoxLayout()
         col.setSpacing(6)
         prof = self._collect_profile()
         who = prof.name.strip()
-        title = QLabel("گزارش تحلیل: %s" % (who or os.path.basename(r.video_path)))
-        title.setObjectName("h2")
+        title = QLabel("👑 گزارش تحلیل: %s" % (who or os.path.basename(r.video_path)))
+        title.setObjectName("goldTitle")
         title.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         col.addWidget(title)
         meta = QLabel(
@@ -321,6 +322,8 @@ class ReportPage(QWidget):
         top.addWidget(Pill("سبک: %s" % STYLE_FA.get(r.style_final, r.style_final),
                            C.CYAN))
         top.addWidget(Pill("اطمینان: %.0f٪" % (100 * r.style_full.conf), C.TEAL))
+        top.addWidget(Pill("اعتماد تحلیل: %.0f/100" % r.confr.reliability,
+                           C.GOLD))
         if prof.date:
             top.addWidget(Pill("تاریخ: %s" % prof.date, C.BLUE))
         lay.addLayout(top)

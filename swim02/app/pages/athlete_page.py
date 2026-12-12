@@ -158,6 +158,7 @@ class AthletePage(QWidget):
         self._cards.append(f)
 
         f, lay = card()
+        f.setObjectName("vipCard")          # elite progress card
         lay.addWidget(SectionHeader("روند پیشرفت", "chart"))
         lay.addWidget(_lab(tracker.report_text_fa()))
         self.lay.addWidget(f)

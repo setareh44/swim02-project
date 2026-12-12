@@ -325,6 +325,12 @@ class Config:
     bone_tol: float = 0.35
     max_gap_sec: float = 0.5
     smooth_sec: float = 0.14
+    # --- accuracy upgrade (splash-proofing + honest error bars) ---
+    jump_frac: float = 0.15      # img teleport gate: fraction of max(W,H)/frame
+    jump_tol_wld: float = 0.60   # world teleport gate: meters per frame
+    savgol_sec: float = 0.21     # Savitzky-Golay window for joint angles
+    savgol_poly: int = 2         # ... polynomial degree (peak-preserving)
+    min_phase_sec: float = 0.12  # phase runs shorter than this are flicker
     # --- style classification ---
     classify_frames: int = 45
     # --- calibration / performance ---
@@ -471,6 +477,85 @@ class SignalTools:
                 block_out = out[:, c0:c0 + 6]        # view -> writes through
                 block_out[bad] = np.nan
         return out
+
+    @staticmethod
+    def velocity_gate(a: np.ndarray, tol: float) -> np.ndarray:
+        """Kill impossible frame-to-frame teleports (splash/bubble glitches).
+
+        When a coordinate jumps more than `tol` in a single frame, the new
+        sample is the suspect and becomes NaN (later stages interpolate
+        across it). NaN endpoints never trigger the gate.
+        """
+        a = np.asarray(a, dtype=np.float64)
+        squeeze = a.ndim == 1
+        if squeeze:
+            a = a[:, None]
+        out = a.copy()
+        with quiet():
+            prev, cur = a[:-1], a[1:]
+            jump = (np.abs(cur - prev) > tol) & ~np.isnan(prev) & ~np.isnan(cur)
+            flagged = np.zeros_like(out, dtype=bool)
+            flagged[1:] = jump
+            out[flagged] = np.nan
+        return out[:, 0] if squeeze else out
+
+    @staticmethod
+    def savgol(x: np.ndarray, win: int, poly: int = 2) -> np.ndarray:
+        """NaN-aware Savitzky-Golay smoothing (pure NumPy, no SciPy).
+
+        Fits a degree-`poly` polynomial over a `win`-frame window: unlike the
+        moving average it preserves stroke peaks and adds (almost) no phase
+        lag, so joint-angle spikes stay where the swimmer put them. Frames
+        that were NaN stay NaN; series shorter than the window (or a window
+        smaller than poly + 3) are returned unchanged.
+        """
+        x = np.asarray(x, dtype=np.float64)
+        n = len(x)
+        win = min(int(win), n if n % 2 == 1 else n - 1)
+        if win % 2 == 0:
+            win -= 1
+        nanm = np.isnan(x)
+        if win < poly + 3 or n < 5 or bool(nanm.all()):
+            return x.copy()
+        # filter on a gap-filled copy, then restore the NaN mask
+        filled = SignalTools.fill_gaps(x, win)
+        still = np.isnan(filled)
+        if still.any():
+            filled[still] = float(np.nanmedian(x))
+        half = win // 2
+        # convolution weights = centre row of the least-squares projector
+        t = np.arange(-half, half + 1, dtype=np.float64)
+        with quiet():
+            vander = np.vander(t, poly + 1, increasing=True)
+            proj = np.linalg.pinv(vander.T @ vander) @ vander.T
+        w = proj[0][::-1]                      # row of the constant term
+        out = np.convolve(np.pad(filled, half, mode="edge"), w, mode="valid")
+        out[nanm] = np.nan
+        return out
+
+    @staticmethod
+    def debounce_runs(codes: np.ndarray, min_run: int) -> np.ndarray:
+        """Merge label runs shorter than `min_run` into the previous run.
+
+        Single-frame flicker at phase boundaries (anchor jitter) is absorbed
+        instead of being logged as a real transition; leading flicker merges
+        forward into the first stable run.
+        """
+        codes = np.asarray(codes).copy()
+        n = len(codes)
+        if min_run < 2 or n < 3:
+            return codes
+        edges = np.flatnonzero(np.diff(codes) != 0)
+        starts = np.r_[0, edges + 1]
+        ends = np.r_[edges, n - 1]
+        for s, e in zip(starts, ends):
+            if e - s + 1 >= min_run:
+                continue
+            if s > 0:
+                codes[s:e + 1] = codes[s - 1]
+            else:
+                codes[s:e + 1] = codes[e + 1]
+        return codes
 
     @staticmethod
     def autocorr_period(x: np.ndarray, fps: float, fmin: float = 0.2,
@@ -710,6 +795,7 @@ class ConfidenceResult:
     mean_conf: float
     low_ratio: float                  # fraction of frames with conf < 0.5
     high_ratio: float                 # fraction of frames with conf >= 0.8
+    reliability: float = 0.0          # 0..100 clip reliability score (VIP KPI)
 
 
 @dataclass
@@ -1072,15 +1158,17 @@ class LandmarkCleaner:
         win_h = SignalTools.odd(fps * cfg.hampel_sec)
         max_gap = max(1, int(cfg.max_gap_sec * fps))
         win_s = SignalTools.odd(fps * cfg.smooth_sec)
+        jump_px = cfg.jump_frac * max(pose.width, pose.height)
 
-        def process(flat: np.ndarray) -> np.ndarray:
+        def process(flat: np.ndarray, jump_tol: float) -> np.ndarray:
+            flat = SignalTools.velocity_gate(flat, jump_tol)
             flat = SignalTools.hampel(flat, win_h, cfg.hampel_sigma)
             for c in range(flat.shape[1]):
                 flat[:, c] = SignalTools.smooth(SignalTools.fill_gaps(flat[:, c], max_gap), win_s)
             return flat
 
-        img[:, :, 0:2] = process(img[:, :, 0:2].reshape(n, -1)).reshape(n, NJ, 2)
-        wld = process(wld.reshape(n, -1)).reshape(n, NJ, 3)
+        img[:, :, 0:2] = process(img[:, :, 0:2].reshape(n, -1), jump_px).reshape(n, NJ, 2)
+        wld = process(wld.reshape(n, -1), cfg.jump_tol_wld).reshape(n, NJ, 3)
         return PoseData(img, wld.astype(np.float32), fps, pose.width, pose.height,
                         pose.detect_ratio, pose.rotation_rescues)
 
@@ -1221,11 +1309,18 @@ class BiomechanicsEngine:
         P, up, torso, fps = work.P, work.up, work.torso, pose.fps
         over = track.codes == VIEW_OVERHEAD
         sm = SignalTools.odd(fps * 0.2)
+        cfg = self.cfg
+        win_sg = SignalTools.odd(fps * cfg.savgol_sec)
 
         elbow = {"L": Geo.angle(P[:, L_SH], P[:, L_EL], P[:, L_WR]),
                  "R": Geo.angle(P[:, R_SH], P[:, R_EL], P[:, R_WR])}
         knee = {"L": 180.0 - Geo.angle(P[:, L_HIP], P[:, L_KN], P[:, L_AN]),
                 "R": 180.0 - Geo.angle(P[:, R_HIP], P[:, R_KN], P[:, R_AN])}
+        # joint angles drive flaw detection: Savitzky-Golay kills jitter
+        # without dulling the stroke peaks the coaches care about.
+        for arm in ("L", "R"):
+            elbow[arm] = SignalTools.savgol(elbow[arm], win_sg, cfg.savgol_poly)
+            knee[arm] = SignalTools.savgol(knee[arm], win_sg, cfg.savgol_poly)
 
         with quiet():
             # prone / supine from metric world landmarks (handedness): c = l x h is ventral
@@ -1250,6 +1345,8 @@ class BiomechanicsEngine:
             proj = work.mid_sh + t[:, None] * line
             hipdev = Geo.dot(work.mid_hip - proj, up) / torso
             hipdev[over] = np.nan
+            roll = SignalTools.savgol(roll, win_sg, cfg.savgol_poly)
+            pitch = SignalTools.savgol(pitch, win_sg, cfg.savgol_poly)
 
         rel_up, rel_long, e_up, sig, ankle_rel = {}, {}, {}, {}, {}
         arms = {"L": (L_SH, L_EL, L_WR, L_HIP, L_AN), "R": (R_SH, R_EL, R_WR, R_HIP, R_AN)}
@@ -1731,7 +1828,8 @@ class PhaseRecognizer:
     BOUNDS = (0.12, 0.30, 0.55, 0.78)
 
     def recognize(self, strokes: StrokeResult, style: str,
-                  fps: float, n: int) -> PhaseResult:
+                  fps: float, n: int,
+                  min_phase_sec: float = 0.12) -> PhaseResult:
         primary = strokes.peaks.get(strokes.primary,
                                     np.array([], dtype=int))
         codes: Dict[str, np.ndarray] = {}
@@ -1745,6 +1843,11 @@ class PhaseRecognizer:
                 anchors = np.asarray(primary, dtype=float)
             period = self._period(anchors, strokes, fps)
             codes[arm] = self._label(anchors, period, n)
+        # multi-frame consensus: a transition must survive several frames
+        # before it is logged, so anchor jitter never invents a phase.
+        min_run = max(2, int(min_phase_sec * fps))
+        for arm in "LR":
+            codes[arm] = SignalTools.debounce_runs(codes[arm], min_run)
         dist: Dict[str, float] = {}
         with quiet():
             all_codes = np.concatenate([codes["L"], codes["R"]])
@@ -1830,11 +1933,18 @@ class ConfidenceEngine:
             conf = np.clip(0.45 * vis_cov + 0.35 * completeness
                            + 0.20 * view, 0.0, 1.0)
             err = 2.0 + 25.0 * np.power(1.0 - conf, 1.5)
+            mean_c = float(np.mean(conf))
+            low = float(np.mean(conf < 0.5))
+            high = float(np.mean(conf >= 0.8))
+            # one honest number per clip: average trust, clean-frame share,
+            # and penalty for the low-confidence tail.
+            reliability = float(np.clip(
+                100.0 * (0.50 * mean_c + 0.30 * high + 0.20 * (1.0 - low)),
+                0.0, 100.0))
         return ConfidenceResult(
             conf=conf, meas_err_deg=err,
-            mean_conf=float(np.mean(conf)),
-            low_ratio=float(np.mean(conf < 0.5)),
-            high_ratio=float(np.mean(conf >= 0.8)))
+            mean_conf=mean_c, low_ratio=low, high_ratio=high,
+            reliability=reliability)
 
 
 # ---------------------------------------------------------------------------
@@ -2076,7 +2186,8 @@ class JsonExporter:
             "phases": {"distribution": r.phases.dist},
             "confidence": {"mean": r.confr.mean_conf,
                            "low_ratio": r.confr.low_ratio,
-                           "high_ratio": r.confr.high_ratio},
+                           "high_ratio": r.confr.high_ratio,
+                           "reliability": round(r.confr.reliability, 1)},
             "critical_events": r.evalr.events, "red_frames": r.evalr.red_frames,
         }
         with open(path, "w", encoding="ascii") as f:
@@ -2160,6 +2271,7 @@ class ReportPrinter:
         Console.rule("-")
         S("[Etminan-e Tahlil (Confidence)]")
         S("Etminan-e Miyangin            : %.0f%%" % (100 * r.confr.mean_conf,))
+        S("Nemre-ye Etemad-e Clip        : %.0f/100 (Reliability)" % r.confr.reliability)
         S("Frame-haye Kam-etminan (<50%%)  : %.1f%%" % (100 * r.confr.low_ratio,))
         S("Frame-haye Por-etminan (>=80%%) : %.1f%%" % (100 * r.confr.high_ratio,))
         with quiet():
@@ -2226,7 +2338,8 @@ class SwimAnalysisPipeline:
         perf = PerformanceMetrics().compute(speed, scale, strokes, fps, cfg)
         sym = SymmetryAnalyzer().analyze(strokes, bio, fps, n)
         evalr = TechniqueEvaluator(cfg).evaluate(bio, track, style_final, fps, sym.series)
-        phases = PhaseRecognizer().recognize(strokes, style_final, fps, n)
+        phases = PhaseRecognizer().recognize(strokes, style_final, fps, n,
+                                              cfg.min_phase_sec)
         confr = ConfidenceEngine().assess(pose_raw, pose, track, cfg)
 
         return Results(pose_raw, pose, track, work, bio, s_init, s_full, style_final,

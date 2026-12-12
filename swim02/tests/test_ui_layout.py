@@ -252,3 +252,49 @@ def test_login_gate_light_tabs_still_win():
     # app-level tab rules must not bleach the login card's white tabs
     assert "QDialog#loginGate QTabWidget::pane {" in QSS
     assert "QDialog#loginGate QTabBar::tab:selected {" in QSS
+
+
+# ------------------------------------------------- VIP luxury accents
+def test_vip_palette_and_styles_exist():
+    theme = _src("app/theme.py")
+    for const in ('GOLD = "#d9b45c"', 'CHAMPAGNE = "#ecd9a8"',
+                  'PEARL = "#f4eedd"'):
+        assert const in theme, const
+    for selector in ("QFrame#vipCard {{", "QLabel#goldTitle {{",
+                     "QLabel#pearl {{", "QPushButton#gold {{"):
+        assert selector in RAW_STYLE, selector
+
+
+def test_vip_styles_are_used_in_parent_facing_pages():
+    report = _src("app/pages/report_page.py")
+    assert 'setObjectName("vipCard")' in report
+    assert 'setObjectName("goldTitle")' in report
+    assert "C.GOLD" in report and "confr.reliability" in report
+    athlete = _src("app/pages/athlete_page.py")
+    assert 'setObjectName("vipCard")' in athlete
+    assert "روند پیشرفت" in athlete
+
+
+# ------------------------------------------------- video lightbox
+def test_lightbox_is_wired_and_player_supports_it():
+    page = _src("app/pages/analyze_page.py")
+    assert "VideoLightbox.attach(self.player)" in page
+    assert "_lightbox_filter" in page            # filter ref stays alive
+    player = _src("app/video_player.py")
+    for api in ("def current_display_frame", "def has_media",
+                "def is_playing", "def time_text", "def _compose_frame"):
+        assert api in player, api
+
+
+def test_lightbox_returns_cleanly_and_mirrors_state():
+    box = _src("app/video_lightbox.py")
+    assert "frame_changed.connect(self._on_frame)" in box
+    assert "frame_changed.disconnect(self._on_frame)" in box
+    assert "showFullScreen" in box and "showNormal" in box
+    assert "self.reject" in box                  # Esc / close button
+    assert "has_media" in box                    # no media -> no popup
+
+
+def test_reliability_kpi_is_shown_after_analysis():
+    page = _src("app/pages/analyze_page.py")
+    assert "confr.reliability" in page and "C.GOLD" in page

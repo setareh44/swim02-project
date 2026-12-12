@@ -33,6 +33,11 @@ class C:
     RED = "#f87171"
     ORANGE = "#fb923c"
 
+    # --- VIP luxury accents (used sparingly: elite highlights only) ---
+    GOLD = "#d9b45c"
+    CHAMPAGNE = "#ecd9a8"
+    PEARL = "#f4eedd"
+
     SHADOW = QColor(0, 0, 0, 140)
 
 
@@ -461,11 +466,39 @@ QListWidget::item:selected {{
     color: {text};
     border: 1px solid {border_hi};
 }}
+
+/* ---------- لمس لوکس VIP: کارت اجرایی، تیتر شامپاینی، دکمه طلایی ---------- */
+/* عمداً کم‌استفاده: فقط سرصفحهٔ گزارش والدین، روند پیشرفت شناگر و نقاط
+   نخبه — تا حس «باشگاه خصوصی» بدهد نه شلوغی. */
+QFrame#vipCard {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(26, 40, 62, 0.94), stop:1 rgba(8, 18, 32, 0.96));
+    border: 1px solid rgba(217, 180, 92, 0.55);
+    border-radius: 16px;
+}}
+QLabel#goldTitle {{
+    color: {champagne};
+    font-size: 17px;
+    font-weight: 800;
+}}
+QLabel#pearl {{ color: {pearl}; }}
+QPushButton#gold {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #f0dcae, stop:1 #d9b45c);
+    color: #2a1f08;
+    border: 1px solid #f4e6c3;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-weight: 800;
+}}
+QPushButton#gold:hover {{ background: #f4e6c3; }}
+QPushButton#gold:pressed {{ background: #c9a24a; }}
 """.format(
     text=C.TEXT, muted=C.MUTED, faint=C.FAINT,
     panel=C.PANEL,
     panel2=C.PANEL_2, border=C.BORDER, border_hi=C.BORDER_HI,
     cyan=C.CYAN, blue=C.BLUE, teal=C.TEAL,
+    champagne=C.CHAMPAGNE, pearl=C.PEARL,
 )
 
 
