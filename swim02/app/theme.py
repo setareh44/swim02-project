@@ -399,3 +399,74 @@ QSizeGrip {{ image: none; width: 14px; height: 14px; }}
     panel2=C.PANEL_2, border=C.BORDER, border_hi=C.BORDER_HI,
     cyan=C.CYAN, blue=C.BLUE, teal=C.TEAL,
 )
+
+
+# --------------------------------------------------------------------------
+# دروازه ورود: کارت روشن با فونت مشکی (خوانایی قطعی)
+# --------------------------------------------------------------------------
+# Every selector is scoped to QDialog#loginGate on purpose: the rest of the
+# app keeps its dark ocean theme; ONLY the login gate is a light card, so
+# each label, field, tab and button is readable on any machine. Because the
+# selectors carry #loginGate they are strictly more specific than the app
+# rules above and always win inside the dialog.
+LOGIN_GATE_QSS = """
+QDialog#loginGate {
+    background: #eef3f9;
+}
+QDialog#loginGate QLabel {
+    color: #101418;
+    font-size: 14px;
+}
+QDialog#loginGate QLabel#h2 {
+    color: #0a2a4a;
+}
+QDialog#loginGate QLabel#muted, QDialog#loginGate QLabel#faint {
+    color: #3c556e;
+}
+QDialog#loginGate QLineEdit {
+    background: #ffffff;
+    color: #101418;
+    border: 1px solid #9db8cc;
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 14px;
+    selection-background-color: #22d3ee;
+    selection-color: #04202c;
+}
+QDialog#loginGate QTabWidget::pane {
+    background: #ffffff;
+    border: 1px solid #9db8cc;
+    border-radius: 12px;
+    top: -1px;
+}
+QDialog#loginGate QTabBar::tab {
+    background: #d7e3ef;
+    color: #10202f;
+    border: 1px solid #9db8cc;
+    border-bottom: none;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    padding: 9px 22px;
+    margin-right: 4px;
+    font-weight: 600;
+}
+QDialog#loginGate QTabBar::tab:hover {
+    background: #e8f1f9;
+}
+QDialog#loginGate QTabBar::tab:selected {
+    background: #ffffff;
+    color: #000000;
+    font-weight: 800;
+}
+QDialog#loginGate QDialogButtonBox QPushButton {
+    background: #ffffff;
+    color: #101418;
+    border: 1px solid #9db8cc;
+    border-radius: 10px;
+    padding: 8px 20px;
+    font-weight: 600;
+}
+QDialog#loginGate QDialogButtonBox QPushButton:hover {
+    background: #e2ecf5;
+}
+"""
