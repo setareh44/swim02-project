@@ -271,7 +271,7 @@ def main() -> int:
     previous_crash = diagnostics.previous_analysis_crash()
     try:
         from PySide6.QtCore import Qt, QTimer
-        from PySide6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication, QDialog
 
         from . import prefs
         from .audio import ClickSoundFilter
@@ -307,7 +307,10 @@ def main() -> int:
         need_auth = _auth_required()
         if need_auth:
             login = LoginDialog(auth)
-            if login.exec() != login.Accepted or login.session is None:
+            # NOTE: QDialog.Accepted is a class-level enum in PySide6; the
+            # instance form (login.Accepted) raises AttributeError and used
+            # to crash the app every time the login gate closed.
+            if login.exec() != QDialog.Accepted or login.session is None:
                 return 0                      # user closed the gate: clean exit
             session, quote_info = login.session, login.quote_info
 

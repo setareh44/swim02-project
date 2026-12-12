@@ -229,3 +229,32 @@ def test_main_retries_without_opengl_when_the_window_fails():
     assert "def _build_window(" in text
     assert 'os.environ["SWIM_NO_GL"] = "1"' in text
     assert "win = _build_window(MainWindow)" in text
+
+
+# ------------------------------------------------- no instance-level enums
+def _iter_app_sources():
+    for path in sorted((ROOT / "app").rglob("*.py")):
+        if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        yield path
+
+
+def test_dialog_result_enums_are_class_level():
+    """PySide6 enums (Accepted/Rejected/...) live on the class.
+
+    ``login.Accepted`` / ``dlg.Accepted`` raise AttributeError at runtime and
+    used to crash the app every time the login gate closed (see crash_log:
+    "'LoginDialog' object has no attribute 'Accepted'"). Only ``QDialog.*``
+    style access is allowed.
+    """
+    bad = []
+    for path in _iter_app_sources():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Attribute)
+                    and node.attr in {"Accepted", "Rejected"}
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id[:1].islower()):
+                bad.append("%s:%d: %s.%s" % (path.name, node.lineno,
+                                             node.value.id, node.attr))
+    assert not bad, "instance-level dialog enums (crash on PySide6): %s" % bad

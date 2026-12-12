@@ -177,3 +177,78 @@ def test_media_glyphs_exist():
     text = _src("app/icons.py")
     for name in ("media_play", "media_pause", "media_stop"):
         assert '"%s"' % name in text, name
+
+
+# ------------------------------------------------------- login gate contrast
+def test_login_gate_uses_the_light_card_stylesheet():
+    text = _src("app/login_dialog.py")
+    assert 'setObjectName("loginGate")' in text
+    assert "LOGIN_GATE_QSS" in text
+    assert "QDialog#loginGate" in RAW_STYLE
+
+
+def test_login_gate_rules_cover_every_widget_kind():
+    # labels, fields, tabs and dialog buttons must all be restyled -
+    # anything left on the dark theme would be unreadable on the card.
+    for selector in ("QDialog#loginGate QLabel {",
+                     "QDialog#loginGate QLineEdit {",
+                     "QDialog#loginGate QTabWidget::pane {",
+                     "QDialog#loginGate QTabBar::tab {",
+                     "QDialog#loginGate QTabBar::tab:selected {",
+                     "QDialog#loginGate QDialogButtonBox QPushButton {"):
+        assert selector in RAW_STYLE, selector
+
+
+def test_login_gate_text_is_black_on_light():
+    assert "background: #eef3f9" in RAW_STYLE      # the light card
+    assert "background: #ffffff" in RAW_STYLE      # fields / active tab
+    assert "color: #101418" in RAW_STYLE           # near-black labels
+    assert "color: #000000" in RAW_STYLE           # active tab
+
+
+def test_login_status_colors_are_dark_for_the_light_card():
+    text = _src("app/login_dialog.py")
+    # inline styles beat stylesheets, so the status label must carry
+    # dark-on-light colors itself (the neon C.RED/C.GREEN are for dark UI).
+    assert "#c81e1e" in text and "#15803d" in text
+    assert "C.RED" not in text and "C.GREEN" not in text
+
+
+# ---------------------------------------- dialog & message-box readability
+def test_dialogs_have_an_explicit_dark_background():
+    # no rule -> native light background + light QWidget text = unreadable
+    assert "QDialog, QMessageBox {{" in RAW_STYLE
+    assert "QDialog QLabel, QMessageBox QLabel {{" in RAW_STYLE
+    assert "panel=C.PANEL" in RAW_STYLE or 'background: #0a1f36' in QSS
+
+
+def test_login_gate_light_card_still_wins_over_dark_dialogs():
+    # the login gate keeps its own light card via a more specific selector
+    assert "QDialog#loginGate {" in QSS
+    assert "background: #eef3f9" in QSS
+
+
+# --------------------------------------------- dark tabs & lists (coach panel)
+def test_coach_panel_tabs_are_dark_and_readable():
+    for selector in ("QTabWidget::pane {{",
+                     "QTabBar::tab {{",
+                     "QTabBar::tab:hover {{",
+                     "QTabBar::tab:selected {{"):
+        assert selector in RAW_STYLE, selector
+    pane = _rule("QTabWidget::pane")
+    assert "{panel}" in pane                    # dark panel, not native white
+    selected = _rule("QTabBar::tab:selected")
+    assert "{panel}" in selected and "{text}" in selected
+
+
+def test_athlete_list_is_dark_with_visible_selection():
+    for selector in ("QListWidget {{",
+                     "QListWidget::item:selected {{"):
+        assert selector in RAW_STYLE, selector
+    assert "{panel}" in _rule("QListWidget")
+
+
+def test_login_gate_light_tabs_still_win():
+    # app-level tab rules must not bleach the login card's white tabs
+    assert "QDialog#loginGate QTabWidget::pane {" in QSS
+    assert "QDialog#loginGate QTabBar::tab:selected {" in QSS

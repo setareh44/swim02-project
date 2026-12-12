@@ -19,7 +19,7 @@ from .audio import AudioService
 from .auth import AuthError, AuthService, Session, SKILL_FA
 from .history import HistoryStore
 from .motivation import MotivationEngine
-from .theme import C
+from .theme import C, LOGIN_GATE_QSS
 
 
 def _label(text: str) -> QLabel:
@@ -84,6 +84,9 @@ class LoginDialog(QDialog):
         self.setWindowTitle("ورود به %s" % branding.APP_NAME_EN)
         self.setModal(True)
         self.setMinimumSize(440, 380)
+        # light card + black font: readable on any machine
+        self.setObjectName("loginGate")
+        self.setStyleSheet(LOGIN_GATE_QSS)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 24, 24, 24)
@@ -99,7 +102,7 @@ class LoginDialog(QDialog):
         lay.addWidget(self.tabs)
 
         self.status = _label("")
-        self.status.setStyleSheet("color:%s;" % C.RED)
+        self.status.setStyleSheet("color:#c81e1e;")   # dark red: light card
         lay.addWidget(self.status)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
@@ -204,7 +207,7 @@ class LoginDialog(QDialog):
         self.tabs.addTab(self._admin_tab(), "ورود مربی / مدیر")
         self.tabs.setCurrentIndex(1)
         self.status.setText("رمز مادر ثبت شد؛ حالا وارد شوید.")
-        self.status.setStyleSheet("color:%s;" % C.GREEN)
+        self.status.setStyleSheet("color:#15803d;")   # dark green: light card
 
     def _login_admin(self) -> None:
         try:
@@ -218,7 +221,7 @@ class LoginDialog(QDialog):
     # -- helpers ----------------------------------------------------------
     def _fail(self, text: str) -> None:
         self.status.setText(text)
-        self.status.setStyleSheet("color:%s;" % C.RED)
+        self.status.setStyleSheet("color:#c81e1e;")   # dark red: light card
         AudioService().play_error()
 
     @staticmethod
