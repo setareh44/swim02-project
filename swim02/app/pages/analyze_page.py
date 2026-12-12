@@ -14,6 +14,23 @@ from ..video_lightbox import VideoLightbox
 from ..video_player import VideoPlayer
 from ..widgets import KpiTile, SectionHeader, StageCard, card, fmt_num
 
+#: ترجمه خطاهای فینگلیش موتور به فارسیِ قابل نمایش در کارت خطا
+_ENGINE_ERROR_FA = (
+    ("Hich frami az video khande nashod",
+     "هیچ فریمی از ویدیو خوانده نشد. اگر ویدیو از گوشی است (کدک H.265)، "
+     "آن را با فرمت MP4 و کدک H.264 ذخیره کنید و دوباره امتحان کنید."),
+    ("Video baz nashod",
+     "فایل ویدیو باز نشد؛ ممکن است آسیب‌دیده باشد یا فرمتش پشتیبانی نشود."),
+)
+
+
+def engine_error_fa(msg: str) -> str:
+    """خطای موتور را به فارسی برمی‌گرداند (ناشناس‌ها دست‌نخورده)."""
+    for needle, fa in _ENGINE_ERROR_FA:
+        if needle in (msg or ""):
+            return fa
+    return msg
+
 
 class AnalyzePage(QWidget):
     goto_charts = Signal()
@@ -176,13 +193,14 @@ class AnalyzePage(QWidget):
         self.log.appendPlainText(line)
 
     def on_failed(self, msg: str):
+        fa = engine_error_fa(msg)
         for s in self.stages:
             if s.objectName() == "stageRun":
-                s.set_state("err", msg[:60])
+                s.set_state("err", fa[:60])
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.btn_cancel.setEnabled(False)
-        self.err_text.setText(msg)
+        self.err_text.setText(fa)
         self.err_card.show()
         self.lbl_progress.setText("تحلیل با خطا متوقف شد.")
 

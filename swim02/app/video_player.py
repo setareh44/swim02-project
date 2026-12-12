@@ -2,6 +2,8 @@
 """پخش‌کننده ویدیو با OpenCV + کنترل‌های کامل و قابلیت ترسیم اسکلت تحلیل‌شده."""
 from __future__ import annotations
 
+import os
+
 import cv2
 import numpy as np
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
@@ -16,6 +18,7 @@ from swim_ai import (BONES, L_EL, L_HIP, L_KN, L_SH, L_WR, NOSE,
 from . import icons
 from .overlay import draw_skeleton
 from .theme import C
+from .toast import notify
 
 _BGR = {1: (0, 200, 120), 2: (0, 190, 255), 3: (60, 70, 250), 0: (220, 200, 40)}
 
@@ -49,6 +52,8 @@ class VideoPlayer(QFrame):
         self._results = None
         self._show_skeleton = False
         self._skeleton_broken = False
+        self._load_error = ""
+        self._render_warned = False
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 12)
@@ -56,6 +61,7 @@ class VideoPlayer(QFrame):
 
         self.screen = QLabel()
         self.screen.setAlignment(Qt.AlignCenter)
+        self.screen.setWordWrap(True)
         self.screen.setMinimumHeight(380)
         self.screen.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.screen.setStyleSheet(
@@ -138,6 +144,18 @@ class VideoPlayer(QFrame):
         """گویِ پخش یا مکث را بگذار (هر سه حالت: عادی/هوور/غیرفعال)."""
         self.btn_play.setIcon(icons.media_icon(name))
 
+    def last_error(self) -> str:
+        """آخرین خطای نمایشی ویدیو (رشته خالی یعنی بدون خطا)."""
+        return self._load_error
+
+    def _show_error(self, msg: str) -> None:
+        """خطای قابل مشاهده روی صفحه + نوتیف؛ جایگزین سکوتِ صفحهٔ سیاه."""
+        self._load_error = msg
+        self.screen.setPixmap(QPixmap())
+        self.screen.setText("⚠\n" + msg)
+        print("[Setargan-Darya] video error: %s" % msg.replace("\n", " "))
+        notify(self, msg, "error", 5000)
+
     def set_media(self, path: str, hud_path: str = "") -> None:
         self._path = path
         self._hud_path = hud_path
@@ -170,8 +188,12 @@ class VideoPlayer(QFrame):
             self.btn_play.setEnabled(False)
             self.btn_stop.setEnabled(False)
             self.slider.setEnabled(False)
+            self._show_error("ویدیو باز نشد: %s\nاگر فایل جابه‌جا یا حذف شده، "
+                             "دوباره انتخابش کنید." % os.path.basename(path))
             return
         self._cap, self._cap_cleanup = cap, cleanup
+        self._load_error = ""
+        self._render_warned = False
         self._total = int(self._cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
         fps = self._cap.get(cv2.CAP_PROP_FPS)
         self._fps = fps if fps and fps > 0 else 30.0
@@ -266,7 +288,12 @@ class VideoPlayer(QFrame):
         if self._cap is None:
             return
         ok, frame = self._cap.read()
-        if not ok:
+        if not ok or frame is None or getattr(frame, "size", 0) == 0:
+            if self._frame is None:
+                # حتی یک فریم هم نمایش داده نشده: سکوت نه، خطای واضح
+                self._show_error("ویدیو باز شد ولی فریمی نمایش داده نشد.\n"
+                                 "احتمالاً کدک آن (مثل H.265) پشتیبانی "
+                                 "نمی‌شود؛ نسخهٔ MP4 با کدک H.264 بسازید.")
             self.pause()
             return
         self._frame = frame
@@ -303,7 +330,11 @@ class VideoPlayer(QFrame):
         return self.lbl_time.text()
 
     def _render_current(self):
-        """نمایش فریم کش‌شده در اندازه فعلی صفحه (بدون خواندن دوباره ویدیو)."""
+        """نمایش فریم کش‌شده در اندازه فعلی صفحه (بدون خواندن دوباره ویدیو).
+
+        هرگز خطا بیرون نمی‌دهد: یک فریم خراب نباید on_finished را نیمه‌کاره
+        بگذارد و کل کارت نتیجه (ویدیو + شاخص‌ها) را پنهان کند.
+        """
         if self._frame is None:
             return
         frame = self._frame
@@ -319,11 +350,20 @@ class VideoPlayer(QFrame):
                 self.chk_skel.blockSignals(False)
                 print("[Setargan-Darya] skeleton overlay disabled: %r" % (exc,))
                 frame = self._frame
-        pm = QPixmap.fromImage(_qimage(frame))
-        size = self.screen.size()
-        if size.width() > 10 and size.height() > 10:
-            pm = pm.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.screen.setPixmap(pm)
+        try:
+            pm = QPixmap.fromImage(_qimage(frame))
+            size = self.screen.size()
+            if size.width() > 10 and size.height() > 10:
+                pm = pm.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            self.screen.setPixmap(pm)
+        except Exception as exc:  # noqa: BLE001
+            # فقط یک بار خبر بده (این تابع هر فریمِ پخش صدا زده می‌شود)
+            if not self._render_warned:
+                self._render_warned = True
+                print("[Setargan-Darya] frame render failed: %r" % (exc,))
+                notify(self, "نمایش این فریم ممکن نشد؛ پخش ادامه دارد.",
+                       "warning")
+            return
         self._seeking = True
         self.slider.blockSignals(True)
         self.slider.setValue(self._frame_idx_shown)
