@@ -347,3 +347,56 @@ def test_vip_welcome_is_deferred_and_guarded():
     assert "_vip_welcome" in win and 'celebrate(self, "vip")' in win
     assert "singleShot(900" in win                    # window may be hidden
     assert "is_vip" in win and "👑 VIP" in win
+
+
+# ------------------------------------------------- athlete locked to own page
+def test_athlete_session_can_only_open_own_file():
+    win = _src("app/main_window.py")
+    assert "def _is_athlete_session" in win
+    gate = win.split("def _page_allowed")[1].split("def _refresh_nav_access")[0]
+    assert "_is_athlete_session()" in gate and "return idx == 4" in gate
+
+
+def test_forbidden_pages_are_hidden_and_guarded():
+    win = _src("app/main_window.py")
+    refresh = win.split("def _refresh_nav_access")[1].split("def set_page")[0]
+    assert "setVisible(ok if athlete else True)" in refresh
+    assert "navs[i].setEnabled" not in win          # no gate bypass left
+    assert "حساب شاگرد فقط به " in win and "پرونده خودش دسترسی دارد" in win
+    assert "اجرای تحلیل فقط برای مربی/مدیر است" in win
+
+
+def test_athletes_land_inside_their_own_file():
+    win = _src("app/main_window.py")
+    session = win.split("def set_session")[1].split("def _vip_welcome")[0]
+    assert "_is_athlete_session()" in session
+    assert "self.set_page(4, quiet=True)" in session
+
+
+# ------------------------------------------------- section colors
+def test_each_sidebar_section_has_its_own_accent():
+    win = _src("app/main_window.py")
+    assert 'ROSE = "#f472a0"' in _src("app/theme.py")
+    assert "ACCENTS = " in win and "accent=NavItem.ACCENTS[i]" in win
+    assert "_accent_color" in win
+    for name in ("cyan", "teal", "violet", "gold", "green", "rose"):
+        assert '"%s"' % name in win, name
+    for accent in ("teal", "violet", "gold", "green", "rose"):
+        sel = ('QFrame#navItem[accent="%s"][selected="true"] {{' % accent)
+        assert sel in RAW_STYLE, sel
+
+
+def test_new_button_styles_exist_and_are_used():
+    for selector in ("QPushButton#success {{", "QPushButton#violet {{",
+                     "QPushButton#danger {{"):
+        assert selector in RAW_STYLE, selector
+    assert 'setObjectName("violet")' in _src("app/pages/analyze_page.py")
+    assert _src("app/pages/coach_page.py").count(
+        'setObjectName("success")') == 2
+    assert 'setObjectName("danger")' in _src("app/pages/coach_page.py")
+
+
+def test_tabs_and_progress_got_color_accents():
+    assert "border-top: 2px solid {cyan}" in RAW_STYLE
+    assert "stop:1 {violet}" in RAW_STYLE
+    assert "violet=C.VIOLET" in RAW_STYLE

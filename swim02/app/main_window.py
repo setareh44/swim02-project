@@ -38,10 +38,18 @@ class NavItem(QFrame):
 
     clicked = Signal()
 
-    def __init__(self, text: str, icon_name: str, parent=None):
+    #: section accent per sidebar page: home, analyze, charts, report,
+    #: athlete, coach. Quiet when idle, colourful when selected.
+    ACCENTS = (("cyan", C.CYAN), ("teal", C.TEAL), ("violet", C.VIOLET),
+               ("gold", C.GOLD), ("green", C.GREEN), ("rose", C.ROSE))
+
+    def __init__(self, text: str, icon_name: str, parent=None,
+                 accent: tuple = ("cyan", C.CYAN)):
         super().__init__(parent)
         self.setObjectName("navItem")
         self.icon_name = icon_name
+        self._accent_name, self._accent_color = accent
+        self.setProperty("accent", self._accent_name)
         # جهت‌گیری خود ویجت هم چپ‌به‌راست است تا Qt هنگام تغییر جهت سراسری،
         # جای آیکون و متن را جابه‌جا نکند.
         self.setLayoutDirection(Qt.LeftToRight)
@@ -87,7 +95,7 @@ class NavItem(QFrame):
         if not self.isEnabled():
             color = C.FAINT
         elif self.property("selected"):
-            color = C.CYAN
+            color = getattr(self, "_accent_color", C.CYAN)
         elif self.property("hovered"):
             color = C.TEXT
         else:
@@ -326,7 +334,7 @@ class MainWindow(QWidget):
                 ("گزارش و پیشنهاد", "report"),
                 ("پرونده شناگر", "user"),
                 ("پنل مربی", "settings"))):
-            b = NavItem(name, icn)
+            b = NavItem(name, icn, accent=NavItem.ACCENTS[i])
             b.clicked.connect(lambda idx=i: self.set_page(idx))
             self.navs.append(b)
             sl.addWidget(b)
@@ -419,8 +427,18 @@ class MainWindow(QWidget):
     PAGE_NAMES = ("خانه و ویدیو", "اجرای تحلیل", "نمودارها", "گزارش و پیشنهاد",
                   "پرونده شناگر", "پنل مربی")
 
+    def _is_athlete_session(self) -> bool:
+        return (self.auth_required and self.session is not None
+                and self.session.is_athlete)
+
     def _page_allowed(self, idx: int) -> bool:
-        """RBAC gate for sidebar pages."""
+        """RBAC gate for sidebar pages.
+
+        Athletes live ONLY on their own page (index 4): home/video,
+        analysis, charts, report and the coach panel are all off-limits.
+        """
+        if self._is_athlete_session():
+            return idx == 4
         if idx in (2, 3) and self.results is None:
             return False
         if not self.auth_required:
@@ -434,11 +452,14 @@ class MainWindow(QWidget):
         return True
 
     def _refresh_nav_access(self) -> None:
+        athlete = self._is_athlete_session()
         for i, b in enumerate(self.navs):
             ok = self._page_allowed(i)
             if i in (2, 3):
                 ok = ok and self.results is not None
             b.setEnabled(ok)
+            # athletes don't even see the forbidden pages in the sidebar
+            b.setVisible(ok if athlete else True)
 
     def set_page(self, idx: int, quiet: bool = False):
         if idx in (2, 3) and self.results is None:
@@ -446,7 +467,10 @@ class MainWindow(QWidget):
                    "warning")
             return
         if not self._page_allowed(idx):
-            if idx == 5:
+            if self._is_athlete_session():
+                notify(self, "این بخش مخصوص مربی است؛ حساب شاگرد فقط به "
+                             "پرونده خودش دسترسی دارد", "warning")
+            elif idx == 5:
                 notify(self, "پنل مربی فقط برای مدیر/مربی است", "warning")
             elif idx == 4:
                 notify(self, "برای دیدن پرونده، وارد حساب شوید", "warning")
@@ -484,6 +508,9 @@ class MainWindow(QWidget):
                                                   role))
             self.btn_logout.setVisible(self.auth_required)
         self._refresh_nav_access()
+        # athletes always land inside their own file, never on video/analysis
+        if self._is_athlete_session():
+            self.set_page(4, quiet=True)
         # white-glove welcome for elite members (deferred: the window may
         # still be hidden when the session is attached at startup)
         if session is not None and getattr(session, "is_vip", False):
@@ -539,8 +566,7 @@ class MainWindow(QWidget):
         self.set_page(1, quiet=True)
         notify(self, "تحلیل آغاز شد؛ بسته به طول ویدیو چند دقیقه طول می‌کشد",
                "info")
-        for i in (2, 3):
-            self.navs[i].setEnabled(False)
+        self._refresh_nav_access()
         self.analyze.reset()
         # نشانگر: اگر برنامه همین‌جا کرش کند، اجرای بعدی علتش را نشان می‌دهد
         diagnostics.mark_analysis(self.home.video_path, "extract")
@@ -638,8 +664,7 @@ class MainWindow(QWidget):
         self.charts.set_results(results)
         self.report.set_results(results, out_video, out_json)
         self.analyze.on_finished(results, out_video, out_json)
-        for i in (2, 3):
-            self.navs[i].setEnabled(True)
+        self._refresh_nav_access()
         # archive the result in the athlete's longitudinal history
         try:
             target = None
