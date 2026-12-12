@@ -350,6 +350,10 @@ def main() -> int:
             diagnostics.clear_analysis_marker()
             QTimer.singleShot(900,
                               lambda: win.show_previous_crash(previous_crash))
+        # نگهبان هنگ: اگر حلقه رویداد >۶۰ ثانیه قفل شود، استک نخ‌ها در
+        # fatal.log می‌افتد تا اجرای بعدی علت را نشان بدهد
+        diagnostics.install_hang_watchdog()
+        app.aboutToQuit.connect(diagnostics.cancel_hang_watchdog)
         return app.exec()
     except BaseException as exc:  # noqa: BLE001
         text = _write_crash(exc)

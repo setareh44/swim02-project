@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 import cv2
 import numpy as np
@@ -16,7 +17,7 @@ from swim_ai import (BONES, L_EL, L_HIP, L_KN, L_SH, L_WR, NOSE,
                      R_EL, R_HIP, R_KN, R_SH, R_WR, open_video_reader)
 
 from . import icons
-from .overlay import draw_skeleton
+from .overlay import draw_skeleton, fit_size
 from .theme import C
 from .toast import notify
 
@@ -35,6 +36,7 @@ def _qimage(frame_bgr: np.ndarray) -> QImage:
 
 class VideoPlayer(QFrame):
     frame_changed = Signal(int)
+    playing_changed = Signal(bool)   # True حین پخش؛ پنجره GL را می‌خواباند
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -52,6 +54,8 @@ class VideoPlayer(QFrame):
         self._results = None
         self._show_skeleton = False
         self._skeleton_broken = False
+        self._playing_sig = False
+        self._tick_errors = 0
         self._load_error = ""
         self._render_warned = False
 
@@ -148,6 +152,13 @@ class VideoPlayer(QFrame):
         """آخرین خطای نمایشی ویدیو (رشته خالی یعنی بدون خطا)."""
         return self._load_error
 
+    def _emit_playing(self, on: bool) -> None:
+        """سیگنال تغییر وضعیت پخش؛ فقط وقتی واقعاً عوض شده باشد."""
+        on = bool(on)
+        if on != self._playing_sig:
+            self._playing_sig = on
+            self.playing_changed.emit(on)
+
     def _show_error(self, msg: str) -> None:
         """خطای قابل مشاهده روی صفحه + نوتیف؛ جایگزین سکوتِ صفحهٔ سیاه."""
         self._load_error = msg
@@ -169,6 +180,7 @@ class VideoPlayer(QFrame):
 
     def _release(self) -> None:
         self._timer.stop()
+        self._emit_playing(False)
         if self._cap is not None:
             try:
                 self._cap_cleanup()
@@ -224,10 +236,12 @@ class VideoPlayer(QFrame):
             self._seek(0)
         self._timer.start(max(8, int(1000 / (self._fps * self._speed))))
         self._set_play_icon("pause")
+        self._emit_playing(True)
 
     def pause(self):
         self._timer.stop()
         self._set_play_icon("play")
+        self._emit_playing(False)
 
     def stop(self):
         self.pause()
@@ -276,12 +290,35 @@ class VideoPlayer(QFrame):
     def _tick(self):
         if self._cap is None:
             return
-        self._idx += 1
-        if self._idx >= self._total:
-            self.pause()
-            self._idx = self._total - 1
+        t0 = time.monotonic()
+        try:
+            self._idx += 1
+            if self._idx >= self._total:
+                self.pause()
+                self._idx = self._total - 1
+                return
+            self._show_frame(self._idx)
+        except Exception as exc:                       # noqa: BLE001
+            # خطای تکراریِ هر فریم (اسپم تریس‌بک) خودش شبیه هنگ است؛ بعد از
+            # چند بار، پخش را نگه می‌داریم و بلند می‌گوییم
+            self._tick_errors += 1
+            print("[Setargan-Darya] player tick error #%d @frame %d: %r"
+                  % (self._tick_errors, self._idx, exc))
+            if self._tick_errors >= 5:
+                self._tick_errors = 0
+                self.pause()
+                self._show_error("پخش به‌خاطر خطای تکراری متوقف شد؛ یک فریم "
+                                 "عقب/جلو بروید یا ویدیو را دوباره باز کنید.")
             return
-        self._show_frame(self._idx)
+        self._tick_errors = 0
+        dt = time.monotonic() - t0
+        if dt > 0.5:
+            wh = ""
+            if self._frame is not None and hasattr(self._frame, "shape"):
+                h, w = self._frame.shape[:2]
+                wh = " %dx%d" % (w, h)
+            print("[Setargan-Darya] slow player tick: %.0fms @frame %d/%d%s"
+                  % (dt * 1000, self._idx, self._total, wh))
 
     def _show_frame(self, i: int):
         """خواندن فریم i از ویدیو و نمایش آن."""
@@ -351,10 +388,21 @@ class VideoPlayer(QFrame):
                 print("[Setargan-Darya] skeleton overlay disabled: %r" % (exc,))
                 frame = self._frame
         try:
-            pm = QPixmap.fromImage(_qimage(frame))
             size = self.screen.size()
-            if size.width() > 10 and size.height() > 10:
-                pm = pm.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            big = size.width() > 10 and size.height() > 10
+            if big:
+                # فریم 4K گوشی: اول با cv2 به نزدیک اندازه صفحه می‌آید
+                # (سریع)؛ وگرنه SmoothTransformation هر فریم ده‌ها
+                # میلی‌ثانیه می‌بلعد و پخش عملاً هنگ می‌کند
+                target = fit_size(frame.shape[1], frame.shape[0],
+                                  size.width(), size.height())
+                if target is not None:
+                    frame = cv2.resize(frame, target,
+                                       interpolation=cv2.INTER_AREA)
+            pm = QPixmap.fromImage(_qimage(frame))
+            if big:
+                pm = pm.scaled(size, Qt.KeepAspectRatio,
+                               Qt.SmoothTransformation)
             self.screen.setPixmap(pm)
         except Exception as exc:  # noqa: BLE001
             # فقط یک بار خبر بده (این تابع هر فریمِ پخش صدا زده می‌شود)

@@ -81,3 +81,20 @@ def draw_skeleton(frame: np.ndarray,
         cv2.circle(frame, p, radius, color, -1, cv2.LINE_AA)
         cv2.circle(frame, p, radius, (255, 255, 255), 1, cv2.LINE_AA)
     return frame
+
+
+def fit_size(fw: int, fh: int, tw: int, th: int,
+             threshold: float = 2.0) -> Optional[Tuple[int, int]]:
+    """ابعاد کوچک‌شده فریم برای نمایش، یا None اگر لازم نباشد.
+
+    فریم 4K گوشی نباید با SmoothTransformation سنگین Qt کوچک شود (هر فریم
+    ده‌ها میلی‌ثانیه و هنگ ظاهری)؛ اول با cv2 به نزدیک اندازه صفحه می‌آید.
+    """
+    if fw <= 0 or fh <= 0 or tw <= 0 or th <= 0:
+        return None
+    if fw <= tw * threshold and fh <= th * threshold:
+        return None
+    scale = min(tw / fw, th / fh)
+    if scale >= 1.0:
+        return None
+    return max(1, int(fw * scale)), max(1, int(fh * scale))
