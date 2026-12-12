@@ -14,7 +14,7 @@ import math
 import random
 from typing import List, Optional
 
-from PySide6.QtCore import QObject, QEvent, Qt, QTimer
+from PySide6.QtCore import QObject, QEvent, QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
@@ -61,10 +61,12 @@ def _heart_path() -> QPainterPath:
 
 
 _HEART = _heart_path()
-_STAR = QPolygonF([
+# NOTE: QPolygonF takes QPointF items, NOT plain tuples -- a raw list
+# crashes the import on PySide6 with "called with wrong argument types".
+_STAR = QPolygonF([QPointF(x, y) for x, y in (
     (0.0, -1.0), (0.18, -0.18), (1.0, 0.0), (0.18, 0.18),
     (0.0, 1.0), (-0.18, 0.18), (-1.0, 0.0), (-0.18, -0.18),
-])
+)])
 
 
 class CelebrationOverlay(QWidget):

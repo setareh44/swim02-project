@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import QObject, QEvent, Qt
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QImage, QKeySequence, QPixmap
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton,
                                QSizePolicy, QVBoxLayout)
 
@@ -90,7 +90,7 @@ class VideoLightbox(QDialog):
         self.btn_full = QPushButton("  ⛶ تمام‌صفحا")
         self.btn_full.setObjectName("gold")
         self.btn_full.setToolTip("تغییر بین تمام‌صفحا و پنجره (F)")
-        self.btn_full.setShortcut("F")
+        self.btn_full.setShortcut(QKeySequence("F"))
         self.btn_full.clicked.connect(self._toggle_fullscreen)
         bar.addWidget(self.btn_full)
         btn_close = QPushButton("  بستن (Esc)")
