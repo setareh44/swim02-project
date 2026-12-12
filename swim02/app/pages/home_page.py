@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog
                                QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
-from swim_ai import open_video_reader
+from swim_ai import probe_video
 
 from .. import icons
 from ..theme import C
@@ -258,40 +258,47 @@ class HomePage(QWidget):
             self.set_video(path)
 
     def set_video(self, path: str):
-        if not os.path.isfile(path):
+        if not path or not os.path.isfile(path):
+            # مثلا فایلِ روی گوشی با کابل (مسیر غیرفایل‌سیستمی): سکوت نه، راهنما
+            notify(self, "فایل قابل دسترسی نیست. اگر ویدیو روی گوشی است، "
+                         "اول آن را داخل این کامپیوتر کپی کنید.", "error")
+            return
+        probe = probe_video(path)
+        if not probe.ok:
+            # ویدیوی ناخوانا: اخطارِ قابل مشاهده + قفل دکمه شروع (قبلاً هم
+            # بی‌صدا می‌ماند و هم شروع تحلیل آزاد بود و مرحله ۱ می‌ترکید)
+            self.video_path = ""
+            self._thumb_pix = None
+            self.thumb.setPixmap(icons.pixmap("warning", C.RED, 48))
+            self.thumb.show()
+            self.lbl_file.setText("فایل انتخاب‌شده: " + os.path.basename(path))
+            self.lbl_meta.setText("⚠ " + probe.error_fa)
+            self.lbl_meta.setStyleSheet("color:%s; font-weight:700;" % C.RED)
+            notify(self, probe.error_fa, "error", 5000)
+            self.btn_start.setEnabled(False)
             return
         self.video_path = path
         self.video_selected.emit(path)
         self.lbl_file.setText("فایل انتخاب‌شده: " + os.path.basename(path))
+        self.lbl_meta.setStyleSheet("")
         notify(self, "ویدیو انتخاب شد: %s" % os.path.basename(path), "success")
         self.btn_start.setEnabled(True)
         self._thumb_pix = None
-        try:
-            cap, cleanup = open_video_reader(path)
-        except IOError:
-            self.lbl_meta.setText("این فایل به‌عنوان ویدیو قابل خواندن نیست.")
-            return
-        try:
-            fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-            n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-            h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            ok, frame = cap.read()
-        finally:
-            cleanup()
-        if ok and frame is not None:
+        frame = probe.first_frame
+        if frame is not None:
             from PySide6.QtGui import QImage
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             h2, w2 = rgb.shape[:2]
             img = QImage(rgb.data, w2, h2, 3 * w2, QImage.Format_RGB888).copy()
             self._thumb_pix = QPixmap.fromImage(img)
             self._show_thumb()
-        else:
+        else:  # عملاً پیش نمی‌آید؛ probe وقتی ok است همیشه فریم دارد
             self.thumb.hide()
-        dur = n / fps if fps else 0
+        dur = probe.n_frames / probe.fps if probe.fps else 0
         self.lbl_meta.setText(
             "مدت: %02d:%02d  ·  %d فریم  ·  %d×%d  ·  %.0f FPS"
-            % (dur // 60, dur % 60, n, w, h, fps))
+            % (dur // 60, dur % 60, probe.n_frames, probe.width,
+               probe.height, probe.fps))
 
     def _show_thumb(self):
         """نمایش بندانگشتی با اندازه فعلی ویجت (پیش از چیده‌شدن، عرض صفر است)."""

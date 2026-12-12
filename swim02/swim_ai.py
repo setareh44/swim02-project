@@ -312,6 +312,106 @@ def open_writer(path: str, fps: float, size: Tuple[int, int]):
                     os.remove(path)
 
 
+# ---------------------------------------------------------------------------
+# Video probe: "can we actually SHOW this file?" with a Persian diagnosis.
+# ---------------------------------------------------------------------------
+# The bundled OpenCV/ffmpeg cannot decode every phone codec (notably H.265 /
+# HEVC, the iPhone default).  Such files OPEN fine but yield zero frames,
+# which used to surface as a silent black preview.  probe_video() detects all
+# of that up front and explains it in Persian.  It never raises.
+
+#: تگ کدک‌هایی که ffmpegِ همراه opencv معمولاً نمی‌تواند دیکد کند
+RISKY_VIDEO_CODECS = {
+    "hev1": "H.265 / HEVC",
+    "hvc1": "H.265 / HEVC",
+    "hvcc": "H.265 / HEVC",
+    "av01": "AV1",
+    "vp09": "VP9",
+}
+
+
+def fourcc_to_str(code: float) -> str:
+    """عدد CAP_PROP_FOURCC را به تگ چهارحرفی (مثل 'avc1') تبدیل می‌کند."""
+    try:
+        raw = int(code).to_bytes(4, "little")
+    except (OverflowError, ValueError):
+        return ""
+    return "".join(chr(b) if 32 <= b < 127 else "?" for b in raw).strip("? ")
+
+
+def codec_hint(tag: str) -> str:
+    """نام خوانای کدک‌های پرخطر؛ برای بقیه رشتهٔ خالی."""
+    return RISKY_VIDEO_CODECS.get((tag or "").strip().lower(), "")
+
+
+@dataclass
+class VideoProbe:
+    """نتیجهٔ بررسی «آیا این ویدیو نمایش داده می‌شود؟»."""
+    ok: bool
+    error_fa: str = ""
+    fps: float = 0.0
+    n_frames: int = 0
+    width: int = 0
+    height: int = 0
+    fourcc: str = ""
+    codec_hint: str = ""
+    first_frame: Optional[np.ndarray] = None     # BGR؛ فقط وقتی ok است
+
+
+def _prop_int(cap, prop: int) -> int:
+    try:
+        v = int(cap.get(prop))
+    except (ValueError, OverflowError):
+        return 0
+    return max(0, v)
+
+
+def probe_video(path: str) -> VideoProbe:
+    """بررسی می‌کند که آیا ویدیو واقعاً باز و خوانده می‌شود یا نه.
+
+    برخلاف بازکردنِ خشک، چند ویژگی می‌خواند و فریم اول را دیکد می‌کند تا
+    مشکل‌های کدک (مثل H.265 گوشی‌ها که باز می‌شود ولی فریم نمی‌دهد)
+    همان‌جا لو برود. هیچ‌وقت خطا بیرون نمی‌دهد.
+    """
+    if not path or not os.path.isfile(path):
+        return VideoProbe(
+            ok=False,
+            error_fa=("فایل پیدا نشد یا قابل دسترسی نیست. اگر ویدیو روی گوشی "
+                      "است، اول آن را داخل این کامپیوتر کپی کنید."))
+    try:
+        cap, cleanup = open_video_reader(path)
+    except IOError:
+        return VideoProbe(
+            ok=False,
+            error_fa=("این فایل به‌عنوان ویدیو باز نشد؛ ممکن است آسیب‌دیده "
+                      "باشد یا فرمتش پشتیبانی نشود."))
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        if not fps or math.isnan(fps) or fps <= 0:
+            fps = 30.0
+        n = _prop_int(cap, cv2.CAP_PROP_FRAME_COUNT)
+        w = _prop_int(cap, cv2.CAP_PROP_FRAME_WIDTH)
+        h = _prop_int(cap, cv2.CAP_PROP_FRAME_HEIGHT)
+        tag = fourcc_to_str(cap.get(cv2.CAP_PROP_FOURCC))
+        hint = codec_hint(tag)
+        ok, frame = cap.read()
+        if not ok or frame is None or getattr(frame, "size", 0) == 0:
+            if hint:
+                err = ("کدک این ویدیو «%s» است که پشتیبانی نمی‌شود؛ آن را با "
+                       "فرمت MP4 و کدک H.264 ذخیره کنید (در گوشی: گزینهٔ "
+                       "«Most Compatible»)." % hint)
+            else:
+                err = ("ویدیو باز شد ولی هیچ فریمی از آن خوانده نشد%s؛ آن را "
+                       "با فرمت MP4 و کدک H.264 ذخیره کنید و دوباره امتحان "
+                       "کنید." % (" (کدک: %s)" % tag if tag else ""))
+            return VideoProbe(ok=False, error_fa=err, fps=fps, n_frames=n,
+                              width=w, height=h, fourcc=tag, codec_hint=hint)
+        return VideoProbe(ok=True, fps=fps, n_frames=n, width=w, height=h,
+                          fourcc=tag, codec_hint=hint, first_frame=frame)
+    finally:
+        cleanup()
+
+
 @dataclass
 class Config:
     # --- pose extraction ---
@@ -917,7 +1017,7 @@ class PoseExtractor:
             candidates.append(env_path)
         candidates += [os.path.join(root, "models", fname),
                        os.path.join(os.getcwd(), "models", fname)]
-        # نصب‌شده در Program Files قابل نوشتن نیست؛ پوشه مدل کاربر را هم بگرد
+        # اگر پوشهٔ نصب قابل نوشتن نبود، مدلِ پوشهٔ کاربر را هم بگرد
         if os.environ.get("LOCALAPPDATA"):
             candidates.append(os.path.join(os.environ["LOCALAPPDATA"],
                                            "Setargan-Darya", "models", fname))
@@ -938,7 +1038,7 @@ class PoseExtractor:
         url = _TASK_MODEL_URL.format(name=name, file=fname)
         dst = os.path.join(root, "models", fname)
         if not os.access(os.path.dirname(dst) or ".", os.W_OK):
-            # e.g. installed under C:\Program Files
+            # e.g. installed for all users into a read-only folder
             base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
             dst = os.path.join(base, "Setargan-Darya", "models", fname)
         try:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
@@ -118,9 +119,31 @@ def styled_icon(name: str, color: str, size: int = 22) -> QIcon:
     return ic
 
 # ---------------------------------------------------------------- media buttons
+def _media_dir() -> str:
+    """پوشهٔ ``app/assets/media``؛ در بیلد PyInstaller داخل ``_MEIPASS`` است.
+
+    اگر مسیر اشتباه باشد همهٔ دکمه‌ها به آیکون پیش‌فرض play می‌افتند، پس هر
+    سه حالت (بیلد فریز، توسعه، exe کنار پوشه) را امتحان می‌کنیم.
+    """
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        frozen = os.path.join(base, "app", "assets", "media")
+        if os.path.isdir(frozen):
+            return frozen
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "assets", "media")
+    if os.path.isdir(here):
+        return here
+    if getattr(sys, "frozen", False):      # پوشهٔ onedir کنار فایل اجرایی
+        exe_dir = os.path.join(os.path.dirname(sys.executable),
+                               "app", "assets", "media")
+        if os.path.isdir(exe_dir):
+            return exe_dir
+    return here
+
+
 #: پوشهٔ تصویرهای آمادهٔ دکمه‌های پخش/مکث/توقف
-MEDIA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "assets", "media")
+MEDIA_DIR = _media_dir()
 _MEDIA_CACHE: dict[tuple[str, str], QPixmap] = {}
 
 

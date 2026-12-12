@@ -290,3 +290,29 @@ def test_media_button_images_are_shipped_in_the_build():
         "play.png", "play_disabled.png", "play_hover.png",
         "stop.png", "stop_disabled.png", "stop_hover.png",
     ]
+
+
+# ------------------------------------------------- per-user install + frozen
+def test_iss_installs_per_user_without_admin_rights():
+    """نصب نباید ادمین بخواهد (کامپیوتر مدرسه/باشگاه)."""
+    text = _read(PKG / "installer.iss")
+    assert "PrivilegesRequired=lowest" in text
+    line = next(ln for ln in text.splitlines() if "DefaultDirName" in ln)
+    assert "{localappdata}" in line.lower()
+    assert "{autopf}" not in text.lower()
+
+
+def test_iss_version_is_locked_to_the_app_version():
+    info = _read(ROOT / "app" / "about_info.py")
+    app_ver = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', info).group(1)
+    iss = _read(PKG / "installer.iss")
+    iss_ver = re.search(r'#define MyAppVersion "([^"]+)"', iss).group(1)
+    assert iss_ver == app_ver, (iss_ver, app_ver)
+
+
+def test_media_dir_resolves_inside_the_frozen_bundle():
+    text = (ROOT / "app" / "icons.py").read_text(encoding="utf-8")
+    assert 'getattr(sys, "_MEIPASS"' in text
+    assert '"app", "assets", "media"' in text
+    assert "sys.executable" in text
+    assert "MEDIA_DIR = _media_dir()" in text

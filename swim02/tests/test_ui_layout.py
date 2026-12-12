@@ -400,3 +400,37 @@ def test_tabs_and_progress_got_color_accents():
     assert "border-top: 2px solid {cyan}" in RAW_STYLE
     assert "stop:1 {violet}" in RAW_STYLE
     assert "violet=C.VIOLET" in RAW_STYLE
+
+
+# ------------------------------------------------- VIP obsidian & gold skin
+def test_vip_addon_overrides_the_whole_app_in_gold():
+    assert "VIP_QSS_ADDON" in RAW_STYLE
+    addon = RAW_STYLE.split("VIP_QSS_ADDON")[1]
+    for selector in ("QWidget {{", "QPushButton#primary {{",
+                     "QTabBar::tab:selected {{", "QProgressBar::chunk {{",
+                     "QDialog, QMessageBox {{", "QTabWidget::pane {{",
+                     "QListWidget {{", "QFrame#sidebar {{"):
+        assert selector in addon, selector
+    for accent in ("cyan", "teal", "violet", "gold", "green", "rose"):
+        sel = '[accent="%s"][selected="true"]' % accent
+        assert sel in addon, sel
+    assert "{gold}" in addon and "{pearl}" in addon
+    assert ".format(gold=C.GOLD, pearl=C.PEARL)" in RAW_STYLE
+
+
+def test_vip_palette_and_theme_switch_exist():
+    theme = _src("app/theme.py")
+    assert "def apply_vip_palette" in theme
+    assert "def apply_theme" in theme
+    assert "QSS + VIP_QSS_ADDON" in theme
+    # near-black surfaces + pearl text = readable gold-on-black
+    assert '"#050403"' in theme and "C.PEARL" in theme
+
+
+def test_vip_skin_is_applied_from_the_session():
+    win = _src("app/main_window.py")
+    assert "apply_theme" in win
+    assert "apply_theme(app, vip=vip)" in win
+    assert "set_vip_mode(vip)" in win
+    assert "def set_vip_mode" in win
+    assert "_vip_mode" in win
