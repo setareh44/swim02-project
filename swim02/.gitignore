@@ -18,3 +18,6 @@ crash_log.txt
 build/
 dist/
 *.spec.bak
+
+# گزارش خودکار سیستم (هر بار اجرا بازنویسی می‌شود - نباید در گیت باشد)
+system_info.txt

@@ -56,3 +56,22 @@ def test_player_has_refresh_and_finished_uses_it():
     page = _src("app/pages/analyze_page.py")
     assert "QTimer" in page.split("from PySide6.QtCore import")[1].split("\n")[0]
     assert "QTimer.singleShot(0, self.player.refresh)" in page
+
+
+def test_system_info_txt_is_not_tracked():
+    """گزارش خودکار سیستم باید gitignore باشد، وگرنه هر اجرا مخزن را
+    «تغییر‌یافته» می‌کند و pull بعدی روی تغییرات لوکال گیر می‌کند."""
+    ignore = _src(".gitignore")
+    assert "system_info.txt" in ignore
+
+
+def test_clean_cache_launcher_exists_and_is_crlf():
+    """پاک‌کنندهٔ کش باید باشد، CRLF باشد و واقعاً __pycache__ را حذف کند."""
+    for rel in ("clean_cache.bat", "../clean_cache.bat"):
+        raw = (ROOT / rel).read_bytes()
+        assert raw.startswith(b"@echo off"), rel
+        assert raw.count(b"\r\n") == raw.count(b"\n"), rel
+    real = (ROOT / "clean_cache.bat").read_text(encoding="utf-8")
+    assert "__pycache__" in real and "rd /s /q" in real
+    fwd = (ROOT / "../clean_cache.bat").read_text(encoding="utf-8")
+    assert "swim02\\clean_cache.bat" in fwd
