@@ -154,7 +154,33 @@ class VideoPlayer(QFrame):
 
     def refresh(self) -> None:
         """بازترسیم فریم با اندازهٔ واقعی ویجت (بعد از چیده‌شدن کامل)."""
+        try:
+            if self._frame is None:
+                return
+        except RuntimeError:          # ویجت پیش‌تر حذف شده است
+            return
         self._render_current()
+
+    def _dpr(self) -> float:
+        """نسبت پیکسل دستگاه (۱ در ۱۰۰٪، ۱٫۵ در ۱۵۰٪ ویندوز). هرگز < ۱."""
+        try:
+            value = float(self.screen.devicePixelRatioF())
+        except (AttributeError, RuntimeError, TypeError):
+            return 1.0
+        return value if value >= 1.0 else 1.0
+
+    def layout_report(self) -> str:
+        """یک خط گزارش چیدمان/مقیاس برای لاگ (برای عیب‌یابی از راه دور)."""
+        try:
+            s = self.screen.size()
+            frame = ("-" if self._frame is None
+                     else "%dx%d" % (self._frame.shape[1], self._frame.shape[0]))
+            return ("order: player=%dx%d screen=%dx%d dpr=%.2f "
+                    "frame=%s minH=%d"
+                    % (self.width(), self.height(), s.width(), s.height(),
+                       self._dpr(), frame, self.minimumSizeHint().height()))
+        except Exception as exc:                           # noqa: BLE001
+            return "order: <unavailable %r>" % (exc,)
 
     def _emit_playing(self, on: bool) -> None:
         """سیگنال تغییر وضعیت پخش؛ فقط وقتی واقعاً عوض شده باشد."""
@@ -394,19 +420,27 @@ class VideoPlayer(QFrame):
         try:
             size = self.screen.size()
             big = size.width() > 10 and size.height() > 10
+            # ⚠️ مقیاس نمایش ویندوز: روی ۱۲۵٪/۱۵۰٪، پیکس‌مپِ «منطقی» هم تار
+            # دیده می‌شد و هم در یک قاب اشتباه می‌نشست. رندر با اندازهٔ فیزیکی
+            # + setDevicePixelRatio هم تیز است و هم چیدمان را به‌هم نمی‌زند.
+            dpr = self._dpr()
+            phys_w = max(1, int(round(size.width() * dpr)))
+            phys_h = max(1, int(round(size.height() * dpr)))
             if big:
                 # فریم 4K گوشی: اول با cv2 به نزدیک اندازه صفحه می‌آید
                 # (سریع)؛ وگرنه SmoothTransformation هر فریم ده‌ها
                 # میلی‌ثانیه می‌بلعد و پخش عملاً هنگ می‌کند
                 target = fit_size(frame.shape[1], frame.shape[0],
-                                  size.width(), size.height())
+                                  phys_w, phys_h)
                 if target is not None:
                     frame = cv2.resize(frame, target,
                                        interpolation=cv2.INTER_AREA)
             pm = QPixmap.fromImage(_qimage(frame))
+            pm.setDevicePixelRatio(dpr)
             if big:
-                pm = pm.scaled(size, Qt.KeepAspectRatio,
+                pm = pm.scaled(phys_w, phys_h, Qt.KeepAspectRatio,
                                Qt.SmoothTransformation)
+                pm.setDevicePixelRatio(dpr)
             self.screen.setPixmap(pm)
         except Exception as exc:  # noqa: BLE001
             # فقط یک بار خبر بده (این تابع هر فریمِ پخش صدا زده می‌شود)

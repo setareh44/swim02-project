@@ -2,7 +2,7 @@
 """صفحه نمودارهای تعاملی."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QFrame, QGridLayout, QLabel, QScrollArea,
                                QVBoxLayout, QWidget)
 
@@ -47,6 +47,22 @@ class ChartsPage(QWidget):
         self.grid.addWidget(w, 0, 0, 1, 2)
 
     def set_results(self, r):
+        """نتایج را ذخیره کن؛ ساخت نمودارها به لحظهٔ دیده‌شدن صفحه موکول است.
+
+        چرا موکول؟ ساختن ۱۲ نمودار pyqtgraph چند ثانیه UI را قفل می‌کند و
+        دقیقاً همان لحظه‌ای اجرا می‌شد که کارت نتیجه/ویدیو تازه باید نشان
+        داده شود. حالا اول نتیجه و ویدیو می‌آید، بعد نمودارها.
+        """
+        self._results = r
+        self._built = False
+        if self.isVisible():
+            self._build()
+
+    def _build(self):
+        r = getattr(self, "_results", None)
+        if r is None or getattr(self, "_built", False):
+            return
+        self._built = True
         while self.grid.count():
             it = self.grid.takeAt(0)
             if it.widget():
@@ -55,3 +71,9 @@ class ChartsPage(QWidget):
         for i, (title, widget) in enumerate(items):
             self.grid.addWidget(_ChartCard(title, widget), i // 2, i % 2)
         self.grid.setRowStretch(self.grid.rowCount(), 1)
+
+    def showEvent(self, e):                            # noqa: N802 (Qt API)
+        super().showEvent(e)
+        if getattr(self, "_results", None) is not None and \
+                not getattr(self, "_built", False):
+            QTimer.singleShot(0, self._build)
