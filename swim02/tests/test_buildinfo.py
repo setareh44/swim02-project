@@ -55,7 +55,8 @@ def test_player_has_refresh_and_finished_uses_it():
     assert "self._render_current()" in player
     page = _src("app/pages/analyze_page.py")
     assert "QTimer" in page.split("from PySide6.QtCore import")[1].split("\n")[0]
-    assert "QTimer.singleShot(0, self.player.refresh)" in page
+    assert "QTimer.singleShot(0, self._after_results_shown)" in page
+    assert "self.player.refresh()" in page
 
 
 def test_system_info_txt_is_not_tracked():

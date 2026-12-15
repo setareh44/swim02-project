@@ -227,7 +227,32 @@ class AnalyzePage(QWidget):
         self.res_card.show()
         # رندر اول ممکن است با اندازهٔ پیش‌از‌چیدش انجام شده باشد؛ یک بار
         # دیگر بعد از چیدش کامل بازترسیم می‌کنیم تا قاب درست بنشیند
-        QTimer.singleShot(0, self.player.refresh)
+        QTimer.singleShot(0, self._after_results_shown)
+        QTimer.singleShot(400, self._log_layout_once)
+
+    def _after_results_shown(self):
+        """بعد از چیدش کامل: بازترسیم فریم با اندازهٔ واقعی. هرگز خطا نمی‌دهد."""
+        try:
+            self.player.refresh()
+        except Exception as exc:                           # noqa: BLE001
+            print("[layout] refresh failed: %r" % (exc,), flush=True)
+
+    def _log_layout_once(self):
+        """چیدمان/مقیاس را یک بار در لاگ ثبت کن (عیب‌یابی از راه دور).
+
+        بدون این خط، «کارت‌ها روی هم افتاده‌اند» فقط یک ادعاست؛ با این خط
+        می‌فهمیم پنجره چند پیکسل بوده، مقیاس ویندوز چند درصد، و قاب ویدیو
+        چه اندازه‌ای داشته.
+        """
+        try:
+            win = self.window()
+            print("[layout] window=%dx%d min=%dx%d dpr=%.2f %s"
+                  % (win.width(), win.height(),
+                     win.minimumWidth(), win.minimumHeight(),
+                     self.player._dpr(), self.player.layout_report()),
+                  flush=True)
+        except Exception as exc:                           # noqa: BLE001
+            print("[layout] report failed: %r" % (exc,), flush=True)
 
     def _build_kpis(self, r):
         while self.kpi_row.count():
