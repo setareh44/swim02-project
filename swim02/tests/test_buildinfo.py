@@ -56,3 +56,10 @@ def test_player_has_refresh_and_finished_uses_it():
     page = _src("app/pages/analyze_page.py")
     assert "QTimer" in page.split("from PySide6.QtCore import")[1].split("\n")[0]
     assert "QTimer.singleShot(0, self.player.refresh)" in page
+
+
+def test_system_info_txt_is_not_tracked():
+    """گزارش خودکار سیستم باید gitignore باشد، وگرنه هر اجرا مخزن را
+    «تغییر‌یافته» می‌کند و pull بعدی روی تغییرات لوکال گیر می‌کند."""
+    ignore = _src(".gitignore")
+    assert "system_info.txt" in ignore
