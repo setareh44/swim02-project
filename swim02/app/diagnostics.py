@@ -187,6 +187,40 @@ def cancel_hang_watchdog() -> None:
 
 
 # ---------------------------------------------------------------------------
+# مهر نسخه: دقیقاً کدام کد در حال اجراست؟
+# ---------------------------------------------------------------------------
+# وقتی کاربر از راه دور می‌گوید «خراب شده»، اولین سؤال این است که آیا اصلاً
+# همین کدِ مخزن اجرا می‌شود یا یک کپی قدیمی/دست‌کاری‌شده. این تابع‌ها
+# بهترین‌تلاش (best-effort) هستند و هرگز خطا بیرون نمی‌دهند.
+def _git(args: list) -> str:
+    try:
+        import shutil
+        import subprocess
+        exe = shutil.which("git")
+        if not exe:
+            return ""
+        root = os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))
+        out = subprocess.run([exe] + args, capture_output=True, text=True,
+                             timeout=8, cwd=root)
+        if out.returncode != 0:
+            return ""
+        return (out.stdout or "").strip()
+    except Exception:                                  # noqa: BLE001
+        return ""
+
+
+def git_head() -> str:
+    """هش کوتاه کامیت در حال اجرا ("" اگر گیت/مخزن در دسترس نباشد)."""
+    return _git(["rev-parse", "--short", "HEAD"])
+
+
+def git_dirty() -> str:
+    """خلاصهٔ تغییرات لوکال ("" یعنی تمیز یا نامشخص)."""
+    return _git(["status", "--short"])
+
+
+# ---------------------------------------------------------------------------
 # نشانگر تحلیل (برای فهمیدن کرش ناگهانی)
 # ---------------------------------------------------------------------------
 def mark_analysis(video: str = "", stage: str = "extract") -> None:
@@ -278,6 +312,16 @@ def system_info() -> str:
     lines.append("frozen      : %s" % bool(getattr(sys, "frozen", False)))
     lines.append("platform    : %s" % sys.platform)
     lines.append("log_dir     : %s" % log_dir())
+    try:
+        lines.append("cwd         : %s" % os.getcwd())
+    except Exception:                                  # noqa: BLE001
+        pass
+    head = git_head()
+    lines.append("git_head    : %s" % (head or "n/a"))
+    dirty = git_dirty()
+    if dirty:
+        n = len(dirty.splitlines())
+        lines.append("git_dirty   : yes (%d file%s)" % (n, "s" if n > 1 else ""))
     for mod in ("numpy", "cv2", "mediapipe", "PySide6", "pyqtgraph", "scipy"):
         try:
             m = __import__(mod)

@@ -2,7 +2,7 @@
 """صفحه تحلیل: پیشرفت شش‌مرحله‌ای، لاگ زنده، پخش نتیجه و شاخص‌های کلیدی."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QPlainTextEdit, QProgressBar, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
@@ -225,6 +225,9 @@ class AnalyzePage(QWidget):
         self.player.set_results(results)
         self.player.set_media(results.video_path, out_video)
         self.res_card.show()
+        # رندر اول ممکن است با اندازهٔ پیش‌از‌چیدش انجام شده باشد؛ یک بار
+        # دیگر بعد از چیدش کامل بازترسیم می‌کنیم تا قاب درست بنشیند
+        QTimer.singleShot(0, self.player.refresh)
 
     def _build_kpis(self, r):
         while self.kpi_row.count():
